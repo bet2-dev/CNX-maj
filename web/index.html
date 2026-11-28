@@ -1952,7 +1952,7 @@ const ICO={
 const GROUPS=[
   ["accueil","Accueil",[["home","Accueil"]]],
   ["construction","Construction",[["plan_c","Planning"],["fiches","Fiches"],["travaux","Travaux"],["valider","À valider"],["rapports","Rapports"]]],
-  ["maintenance","Maintenance",[["plan_m","Planning"],["supervision","Supervision"]]],
+  ["maintenance","Maintenance",[["plan_m","Planning"],["supervision","Supervision"],["valider_m","À valider"]]],
   ["logistique","Logistique",[["plan_l","Planning"],["tvx_l","Fiches travaux"],["stock","Stock"],["mouvements","Mouvements"],["arrivages","Arrivages"]]],
   ["commun","Base de données",[["cpv","CPV"],["materiel","Docs techniques"]]],
   ["bet","BET",[["recep","Réception de chantier"],["pvrec","PV de réception"]]],
@@ -1996,8 +1996,12 @@ function canEnter(g){ const need=GROUP_LOCK[g]; if(!need||isAdmin()) return true
   if(gs.includes(need)) return true;
   if(g==="construction") return gs.some(x=>POSTES.includes(x));
   if(g==="bet") return gs.includes("Resp. technique");
+  if(g==="maintenance") return gs.includes("Resp. maintenance");
   return false; }
-const tabOk=k=>k!=="valider"||isRT();
+const isRM=()=>isAdmin()||myGroups().includes("Resp. maintenance");
+const tabOk=k=>k==="valider"?isRT():k==="valider_m"?isRM():true;
+const VAL_ROLE=()=>VAL.m?"Responsable maintenance":"Responsable technique";
+const VAL_VISA=()=>VAL.m?"Visa responsable maintenance":"Visa responsable technique";
 let _lastAct=Date.now(); ["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>{ _lastAct=Date.now(); },{passive:true,capture:true}));
 setInterval(()=>{ if(WEB&&typeof SESSION!=="undefined"&&SESSION&&Date.now()-_lastAct>30*60e3){ logout(); toast("Déconnecté après 30 minutes sans activité. Vos brouillons sont gardés."); } },30000);
 function netBar(){ let el=document.getElementById("netbar"); const off=navigator.onLine===false;
@@ -2069,12 +2073,15 @@ const HOME_TILES=[
   ["compte","Mon compte","Mes infos · Mot de passe · Mes fiches sauvegardées"]];
 function openGroup(k){ const g=GROUPS.find(x=>x[0]===k); if(!g) return; const ls=lastSub[k]; switchTab(ls&&g[2].some(x=>x[0]===ls)?ls:g[2][0][0]); }
 let _todoVal=null;
+let _todoValM=null;
 function homeTodo(){ const el=document.getElementById("homeTodo"); if(!el||!SESSION) return; const it=[];
   if(canEnter("bet")){ Object.values(FRC_MEM).forEach(f=>{ if(!f||!f.rc) return; const c=frcCount(f); it.push(["recep",BI.list,(f.editOf?"Modification en cours : ":"Rapport de réception en cours : ")+(rcClient(f.name)||f.name),`${c.done}/${c.tot} points${c.nc?" · "+c.nc+" à reprendre":""}`,f.rc]); });
     const pd=pvDraftGet(); if(pd) it.push(["pvrec",BI.file,"PV de réception en cours : "+(pd.client||pd.affaire||"sans client"),"Brouillon à terminer et faire signer",""]); }
+  if(isRM()&&_todoValM) it.push(["valider_m",BI.ok,_todoValM+" rapport(s) de maintenance à valider","À contrôler et signer",""]);
   if(isRT()&&_todoVal) it.push(["valider",BI.ok,_todoVal+" fiche(s) autocontrôle à valider","À contrôler et signer",""]);
   el.innerHTML=it.length?`<h2 class="todo-h">À faire</h2><div class="todo-l">${it.map((x,i)=>`<button class="todo-i" data-todo="${i}"><span class="ti">${x[1]}</span><span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></span>${ICO.chev}</button>`).join("")}</div>`:"";
   el.querySelectorAll("[data-todo]").forEach(b=>b.onclick=()=>{ const x=it[+b.dataset.todo]; if(x[0]==="recep"&&x[4]&&FRC_MEM[x[4]]){ FRC.cur=frcFix(FRC_MEM[x[4]]); } switchTab(x[0]); });
+  if(isRM()&&_todoValM===null&&MCP&&hasToken()){ _todoValM=0; notion("POST","databases/"+RAPPORT_DB+"/query",{page_size:50,filter:{property:"Statut",select:{equals:"À valider"}}}).then(j=>{ _todoValM=(j.results||[]).length; if(_todoValM&&tab==="home") homeTodo(); }).catch(()=>{}); }
   if(isRT()&&_todoVal===null&&MCP&&hasToken()){ _todoVal=0; notion("POST","databases/"+AUTO_DB+"/query",{page_size:50,filter:{property:"Statut",select:{equals:"À valider"}}}).then(j=>{ _todoVal=(j.results||[]).length; if(_todoVal&&tab==="home") homeTodo(); }).catch(()=>{}); } }
 function renderHome(){
   const h=new Date().getHours(); const hello=h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir";
@@ -3455,7 +3462,7 @@ async function frcPdf(f){ if(!window.jspdf) throw {message:"générateur PDF non
 const VAL={items:null};
 const pchkb=p=>!!(p&&p.type==="checkbox"&&p.checkbox);
 function renderValider(){
-  $("#app").innerHTML=`<div class="wrap">${headerHTML("Fiches à valider","Fiches autocontrôle terminées par les techniciens : à contrôler puis valider avec la signature du responsable technique.")}
+  $("#app").innerHTML=`<div class="wrap">${headerHTML(VAL.m?"Rapports de maintenance à valider":"Fiches à valider",VAL.m?"Rapports d'intervention de maintenance : à contrôler puis valider avec la signature du responsable maintenance, ou renvoyer en correction au technicien.":"Fiches autocontrôle terminées par les techniciens : à contrôler puis valider avec la signature du responsable technique.")}
     <div class="toolbar"><select id="vaF" aria-label="Fiches affichées"><option value="todo">À valider / en correction</option><option value="ok">Validées</option></select><button class="btn btn-ghost btn-sm" id="vaRf">${ICO.refresh}<span>Actualiser</span></button></div>
     <div id="vaRes"><div class="card empty">Chargement…</div></div></div>`;
   $("#vaRf").onclick=loadValider; $("#vaF").onchange=loadValider; loadValider(); }
@@ -3463,11 +3470,11 @@ async function loadValider(){ const el=$("#vaRes"); if(!el) return;
   if(!MCP||!hasToken()){ el.innerHTML=`<div class="card empty">Clé Notion non enregistrée sur cet appareil (Réglages).</div>`; return; }
   const ok=($("#vaF")||{}).value==="ok"; el.innerHTML=`<div class="card empty">Chargement…</div>`;
   const filter=ok?{property:"Statut",select:{equals:"Validé"}}:{or:[{property:"Statut",select:{equals:"À valider"}},{property:"Statut",select:{equals:"En correction"}}]};
-  try{ const j=await notion("POST","databases/"+AUTO_DB+"/query",{page_size:50,filter,sorts:[{property:"Date",direction:"descending"}]}); VAL.items=j.results||[]; drawValider(); }
+  try{ const j=await notion("POST","databases/"+(VAL.m?RAPPORT_DB:AUTO_DB)+"/query",{page_size:50,filter,sorts:[{property:"Date",direction:"descending"}]}); VAL.items=j.results||[]; drawValider(); }
   catch(e){ el.innerHTML=`<div class="card empty">${esc((e&&e.message)||"Chargement impossible")}</div>`; } }
 function drawValider(){ const el=$("#vaRes"); if(!el) return; const L=VAL.items||[];
   if(!L.length){ el.innerHTML=`<div class="card empty">Aucune fiche ici pour le moment.</div>`; return; }
-  el.innerHTML=L.map((pg,i)=>{ const P=pg.properties||{}; const st=ptxt(P["Statut"])||"À valider"; const pdf=pfiles(P["PDF du rapport"])[0], visa=pfiles(P["Visa responsable technique"])[0]; const com=ptxt(P["Commentaire validation"]);
+  el.innerHTML=L.map((pg,i)=>{ const P=pg.properties||{}; const st=ptxt(P["Statut"])||"À valider"; const pdf=pfiles(P["PDF du rapport"])[0], visa=pfiles(P[VAL_VISA()])[0]; const com=ptxt(P["Commentaire validation"]);
     return `<div class="card va"><div class="va-h"><b>${esc(ptxt(P["Rapport"])||"Fiche autocontrôle")}</b><span class="va-st ${st==="Validé"?"ok":st==="En correction"?"co":"todo"}">${esc(st)}</span></div>
       <div class="va-m">${[pdate(P["Date"])?frDate(pdate(P["Date"])):"",ptxt(P["Technicien"])].filter(Boolean).map(esc).join(" · ")||"—"}</div>
       ${pchkb(P["Curative à prévoir"])?`<div class="va-w">⚠ ${esc(ptxt(P["Nature à prévoir"])||"Points non conformes signalés")}</div>`:""}
@@ -3476,7 +3483,7 @@ function drawValider(){ const el=$("#vaRes"); if(!el) return; const L=VAL.items|
       <div class="va-b">${pdf&&pdf.url?`<button class="btn btn-ghost btn-sm" data-vpdf="${i}">Voir la fiche (PDF)</button>`:""}${visa&&visa.url?`<button class="btn btn-ghost btn-sm" data-vvisa="${i}">Voir le visa</button>`:""}<button class="btn btn-ghost btn-sm" data-vpg="${i}">Ouvrir dans Notion</button>${st!=="Validé"?`<button class="btn btn-or btn-sm" data-vok="${i}">Valider et signer</button>`:""}${(P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length)&&st!=="Validé"?`<button class="btn btn-ghost btn-sm" data-vedit="${i}">Ouvrir / corriger la fiche</button>`:""}</div></div>`; }).join("");
   const get=b=>L[+b.dataset.vpdf||+b.dataset.vvisa||+b.dataset.vpg||+b.dataset.vok||0];
   el.querySelectorAll("[data-vpdf]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vpdf].properties||{})["PDF du rapport"])[0]; if(f) openUrl(f.url); });
-  el.querySelectorAll("[data-vvisa]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vvisa].properties||{})["Visa responsable technique"])[0]; if(f) openUrl(f.url); });
+  el.querySelectorAll("[data-vvisa]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vvisa].properties||{})[VAL_VISA()])[0]; if(f) openUrl(f.url); });
   el.querySelectorAll("[data-vpg]").forEach(b=>b.onclick=()=>{ const pg=L[+b.dataset.vpg]; openUrl(pg.url||nurl(pg.id)); });
   el.querySelectorAll("[data-vok]").forEach(b=>b.onclick=()=>valModal(L[+b.dataset.vok]));
   el.querySelectorAll("[data-vedit]").forEach(b=>b.onclick=()=>shOpenPage(L[+b.dataset.vedit])); }
@@ -3492,9 +3499,9 @@ function valPad(cv){ const r=cv.getBoundingClientRect(); const dpr=window.device
 function valModal(pg){ const P=pg.properties||{}; const me=SESSION?(SESSION.nom||SESSION.login):"";
   const m=document.createElement("div"); m.className="modal";
   m.innerHTML=`<div class="box wide"><h3 style="margin:0 0 4px;font-family:var(--f-title)">Validation de la fiche</h3><p class="m" style="font-size:13px;color:var(--muted);margin:0 0 10px">${esc(ptxt(P["Rapport"])||"")}</p>
-    <label class="f">Responsable technique<input id="vaN" value="${esc(me)}" autocomplete="name"></label>
+    <label class="f">${VAL_ROLE()}<input id="vaN" value="${esc(me)}" autocomplete="name"></label>
     <label class="f">Commentaire (facultatif, obligatoire pour une correction)<textarea id="vaC" rows="3">${esc(ptxt(P["Commentaire validation"]))}</textarea></label>
-    <div style="font-size:13px;font-weight:600;margin:6px 0 4px">Signature du responsable technique</div>
+    <div style="font-size:13px;font-weight:600;margin:6px 0 4px">Signature du ${VAL_ROLE().toLowerCase()}</div>
     <canvas class="sig" id="vaS" style="height:140px;width:100%"></canvas>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="hint" style="margin:0">Signer avec le doigt.</span><button class="btn btn-ghost btn-sm" id="vaClr" type="button">Effacer</button></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px"><button class="btn btn-ghost btn-sm" id="vaX" type="button">Annuler</button><button class="btn btn-ghost btn-sm" id="vaKo" type="button">Renvoyer en correction</button><button class="btn btn-or btn-sm" id="vaOk" type="button">Valider et signer</button></div></div>`;
@@ -3504,16 +3511,16 @@ function valModal(pg){ const P=pg.properties||{}; const me=SESSION?(SESSION.nom|
     try{ await notion("PATCH","pages/"+pg.id,{properties:{"Statut":{select:{name:"En correction"}},"Commentaire validation":rt(c)}}); m.remove(); toast("Fiche renvoyée en correction."); loadValider(); }
     catch(e){ toast("Échec : "+((e&&e.message)||"erreur")); } };
   m.querySelector("#vaOk").onclick=async()=>{ const nom=m.querySelector("#vaN").value.trim(), c=m.querySelector("#vaC").value.trim();
-    if(!nom){ toast("Indiquez le nom du responsable technique."); return; } if(!pad||!pad.drawn){ toast("La signature du responsable technique est obligatoire."); return; }
+    if(!nom){ toast("Indiquez le nom du "+VAL_ROLE().toLowerCase()+"."); return; } if(!pad||!pad.drawn){ toast("La signature du "+VAL_ROLE().toLowerCase()+" est obligatoire."); return; }
     const b=m.querySelector("#vaOk"); b.disabled=true; b.textContent="Envoi…";
     try{ const now=new Date(), day=ymd(now); const sig=pad.img();
-      const props={"Statut":{select:{name:"Validé"}},"Validé le":{date:{start:day}},"Validé par":rt(nom+" — Responsable technique"),"Commentaire validation":rt(c)};
+      const props={"Statut":{select:{name:"Validé"}},"Validé le":{date:{start:day}},"Validé par":rt(nom+" — "+VAL_ROLE()),"Commentaire validation":rt(c)};
       try{ const b64=await valVisaPdf(pg,nom,c,sig,now); const fname="Visa_"+String(ptxt(P["Rapport"])||"fiche").replace(/[^A-Za-z0-9]+/g,"_").slice(0,40)+".pdf";
         const r=await nativeCall("notionUpload",b64,fname,"application/pdf"); let j=null; try{ j=JSON.parse(r.text); }catch(e){}
-        if(r.status===200&&j&&j.id) props["Visa responsable technique"]={files:[{type:"file_upload",file_upload:{id:j.id},name:fname}]}; }
+        if(r.status===200&&j&&j.id) props[VAL_VISA()]={files:[{type:"file_upload",file_upload:{id:j.id},name:fname}]}; }
       catch(e){ console.warn("visa pdf",e); }
       await notion("PATCH","pages/"+pg.id,{properties:props}); m.remove();
-      toast(props["Visa responsable technique"]?"Fiche validée et signée.":"Fiche validée (visa PDF non joint)."); loadValider(); }
+      toast(props[VAL_VISA()]?(VAL.m?"Rapport validé et signé.":"Fiche validée et signée."):(VAL.m?"Rapport validé (visa PDF non joint).":"Fiche validée (visa PDF non joint).")); loadValider(); }
     catch(e){ b.disabled=false; b.textContent="Valider et signer"; toast("Échec : "+((e&&e.message)||"erreur")); } }; }
 async function valVisaPdf(pg,nom,com,sig,now){ if(!window.jspdf) throw {message:"générateur PDF non chargé"}; await ensurePdfFonts();
   const P=pg.properties||{}; const {jsPDF}=window.jspdf; const d=new jsPDF({unit:"mm",format:"a4"});
@@ -3521,7 +3528,7 @@ async function valVisaPdf(pg,nom,com,sig,now){ if(!window.jspdf) throw {message:
   const PF=HASF?"Lato":"helvetica", TF=HASF?"LeagueSpartan":"helvetica"; const OR=[239,123,26], GR=[70,71,72]; const W=210,M=14,CW=W-2*M;
   const clean=v=>String(v??"").replace(/[^\x00-\xFF€œŒ’‘“”…–—·]/g,"");
   d.addImage(LOGO,"PNG",M,6,48,48*294/900); d.setTextColor(...GR); d.setFont(TF,"bold"); d.setFontSize(14); d.text("VISA DE VALIDATION",W-M,13,{align:"right"});
-  d.setTextColor(...OR); d.setFont(PF,"normal"); d.setFontSize(9); d.text("Fiche d'autocontrôle — Responsable technique",W-M,18,{align:"right"}); d.setFillColor(...OR); d.rect(0,26,W,1.2,"F");
+  d.setTextColor(...OR); d.setFont(PF,"normal"); d.setFontSize(9); d.text(VAL.m?"Rapport d'intervention — Responsable maintenance":"Fiche d'autocontrôle — Responsable technique",W-M,18,{align:"right"}); d.setFillColor(...OR); d.rect(0,26,W,1.2,"F");
   let y=38; const row=(k,v)=>{ if(!v) return; d.setFont(PF,"bold"); d.setFontSize(9.5); d.setTextColor(...GR); d.text(clean(k),M,y);
     d.setFont(PF,"normal"); const L=d.splitTextToSize(clean(v),CW-48); d.text(L,M+48,y); y+=Math.max(6,L.length*4.6+1.5); };
   row("Fiche",ptxt(P["Rapport"])); row("Date du contrôle",pdate(P["Date"])?frDate(pdate(P["Date"])):""); row("Technicien(s)",ptxt(P["Technicien"])); row("N° intervention",ptxt(P["N° intervention"]));
@@ -3529,7 +3536,7 @@ async function valVisaPdf(pg,nom,com,sig,now){ if(!window.jspdf) throw {message:
   if(com) row("Commentaire",com);
   y+=4; d.setDrawColor(...OR); d.setLineWidth(0.4); d.line(M,y,W-M,y); y+=9;
   d.setFont(TF,"bold"); d.setFontSize(11); d.setTextColor(...GR); d.text("Fiche contrôlée et validée",M,y); y+=7;
-  d.setFont(PF,"normal"); d.setFontSize(9.5); d.text(clean(`${nom} — Responsable technique, CONEXUN`),M,y); y+=5;
+  d.setFont(PF,"normal"); d.setFontSize(9.5); d.text(clean(`${nom} — ${VAL_ROLE()}, CONEXUN`),M,y); y+=5;
   d.text(clean("Le "+now.toLocaleDateString("fr-FR")+" à "+now.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})),M,y); y+=5;
   d.setDrawColor(200,200,200); d.rect(M,y,90,38); d.addImage(sig,"JPEG",M+1,y+1,88,36); y+=44;
   d.setFontSize(7); d.setTextColor(120,120,120); d.text(clean("Visa joint à la fiche d'autocontrôle dans Notion (📋 Fiches autocontrôle). Le PDF de la fiche reste celui envoyé par le technicien."),M,y);
@@ -3601,7 +3608,8 @@ function renderList(){
   else if(tab==="activite") renderActivite();
   else if(tab==="pvrec") renderPv();
   else if(tab==="recep") renderRecep();
-  else if(tab==="valider"){ if(isRT()) renderValider(); else { tab="fiches"; renderFiches(); } }
+  else if(tab==="valider"){ if(isRT()){ VAL.m=false; renderValider(); } else { tab="fiches"; renderFiches(); } }
+  else if(tab==="valider_m"){ if(isRM()){ VAL.m=true; renderValider(); } else { tab="plan_m"; renderWeek("plan_m"); } }
   else if(tab==="moncompte") renderMonCompte();
   else if(tab==="compta") renderCompta();
   else if(tab==="supervision") renderSupervision();
@@ -4249,6 +4257,7 @@ function openCompte(c){
     <label class="f2" for="cPw">${isNew?"Mot de passe":"Nouveau mot de passe (laisser vide pour ne pas changer)"}<span class="pwrow"><input id="cPw" type="text" autocomplete="new-password" spellcheck="false"><button type="button" class="btn btn-ghost btn-sm" id="cGen">Générer</button></span></label>
     <div class="f2" style="font-size:13px;font-weight:600">Accès<div class="checks">${G3.map(g=>`<label><input type="checkbox" value="${g}" ${c&&c.groupes.includes(g)?"checked":""} ${self&&g==="Admin"?"disabled":""}>${g==="Admin"?"Admin (Paramètres)":g}</label>`).join("")}</div></div>
     <div class="f2" style="font-size:13px;font-weight:600">Poste sur les chantiers<div class="checks">${POSTES.map(g=>`<label><input type="checkbox" value="${g}" ${c&&c.groupes.includes(g)?"checked":""}>${g==="Resp. technique"?"Responsable technique":g}</label>`).join("")}</div><span class="hint" style="margin:2px 0 0;font-weight:400">Le poste décide des fiches à remplir : partie pose pour le poseur, partie électrique pour l'électricien. Le responsable technique contrôle et valide les fiches autocontrôle. Cocher un poste donne l'accès à Construction.</span></div>
+    <div class="f2" style="font-size:13px;font-weight:600">Responsable maintenance<div class="checks"><label><input type="checkbox" value="Resp. maintenance" id="cRM" ${c&&c.groupes.includes("Resp. maintenance")?"checked":""}>Responsable maintenance (admin)</label></div><span class="hint" style="margin:2px 0 0;font-weight:400">Contrôle toute la maintenance : planning de l'équipe, supervision, validation des rapports d'intervention. Coche aussi Maintenance et Admin.</span></div>
     <div class="checks"><label><input type="checkbox" id="cAct" ${!c||c.actif?"checked":""} ${self?"disabled":""}>Compte actif</label></div>
     <span class="err" id="cErr" role="alert"></span>
     <div id="cRecap"></div>
@@ -4256,6 +4265,7 @@ function openCompte(c){
   </form></div>`;
   document.body.appendChild(m);
   const q=sel=>m.querySelector(sel), err=t=>{ q("#cErr").textContent=t; };
+  { const rm=q("#cRM"); if(rm) rm.onchange=()=>{ if(rm.checked) ["Maintenance","Admin"].forEach(v=>{ const x=m.querySelector(`.checks input[value="${v}"]`); if(x&&!x.disabled) x.checked=true; }); }; }
   if(isNew) q("#cPw").value=genPassword();
   q("#cGen").onclick=()=>{ q("#cPw").value=genPassword(); };
   q("#cClose").onclick=()=>m.remove();
@@ -4428,7 +4438,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1931;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1932;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
