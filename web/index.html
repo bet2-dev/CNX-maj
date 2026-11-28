@@ -1998,6 +1998,7 @@ function canEnter(g){ const need=GROUP_LOCK[g]; if(!need||isAdmin()) return true
   if(g==="bet") return gs.includes("Resp. technique");
   if(g==="maintenance") return gs.includes("Resp. maintenance");
   return false; }
+const isRL=()=>isAdmin()||myGroups().includes("Resp. logistique");
 const isRM=()=>isAdmin()||myGroups().includes("Resp. maintenance");
 const tabOk=k=>k==="valider"?isRT():k==="valider_m"?isRM():true;
 const VAL_ROLE=()=>VAL.m?"Responsable maintenance":"Responsable technique";
@@ -2584,7 +2585,7 @@ async function tvxReturn(f){ const c=await askText("Renvoyer au technicien","Ce 
   try{ await notion("PATCH","pages/"+f.id,{properties:{"Statut":{select:{name:"À corriger"}},"Commentaire logistique":{rich_text:rtChunks(c)}}});
     Object.assign(f,{statut:"À corriger",com:c}); tvxStore(f); toast("Fiche renvoyée au technicien."); TV.cur=null; renderList(); window.scrollTo(0,0); }
   catch(e){ toast("Renvoi impossible : "+((e&&e.message)||"erreur")); } }
-function tvxCanEdit(col){ const f=TV.cur; if(!f) return false; const L=TV.role==="L", st=f.statut, fin=st==="Finalisée"; if(st==="Validée") return false; if(col==="p") return L&&(st==="En préparation"||fin||isAdmin()); return (!L&&(st==="Prête"||st==="À corriger"))||(L&&fin); }
+function tvxCanEdit(col){ const f=TV.cur; if(!f) return false; const L=TV.role==="L", st=f.statut, fin=st==="Finalisée"; if(st==="Validée") return false; if(col==="p") return L&&(st==="En préparation"||(fin&&isRL())||isAdmin()); return (!L&&(st==="Prête"||st==="À corriger"))||(L&&fin&&isRL()); }
 function tvxQueueSave(){ TV.dirty=true; tvxSaveState(); clearTimeout(TV.timer); TV.timer=setTimeout(tvxFlush,1200); }
 function tvxSaveState(){ const e=$("#tvSv"); if(e) e.textContent=TV.saving?"Enregistrement…":TV.dirty?"Modifications en cours…":"Enregistré dans Notion"; }
 async function tvxFlush(){ const f=TV.cur; if(!f||!TV.dirty) return; if(TV.saving){ clearTimeout(TV.timer); TV.timer=setTimeout(tvxFlush,800); return; }
@@ -2629,7 +2630,7 @@ function renderTvxEdit(){ const f=TV.cur; const L=TV.role==="L"; const fin=f.sta
     <div class="card tvh"><label>Affaire<input id="tvA" value="${esc(f.affaire)}" ${headEdit?"":"readonly"}></label>
       <div class="g3"><label>Début du chantier<input id="tvD" type="date" value="${esc(f.date||"")}" ${headEdit?"":"readonly"}></label><label>Techniciens<input id="tvT" value="${esc(f.techs||"")}" ${headEdit?"":"readonly"}></label><label>Préparée par<input value="${esc(f.prepBy||"")}" readonly></label></div>
       <div class="tvdays" id="tvDays">${tvxDaysHTML(f)}</div>${fin?`<span class="m" style="font-size:12.5px;color:var(--ok);font-weight:700">Finalisée par ${esc(f.finBy||"?")} le ${esc(frDate(f.finAt||""))}</span>`:""}</div>
-    ${fin?`<p class="hint" style="margin:8px 2px">${L?"Fiche finalisée par le technicien : <b>contrôlez-la</b>. Vous pouvez corriger le préparé et l'utilisé, puis « Valider la fiche », ou la « Renvoyer au technicien » avec le motif.":"Fiche finalisée : en attente du contrôle de la logistique."}</p>`:""}${!fin?`<p class="hint" style="margin:8px 2px">${L?(f.statut==="En préparation"?"Saisissez les quantités à <b>préparer</b>, puis « Fiche prête ».":"Fiche prête : les techniciens saisissent l'utilisé et le retour. Vous pouvez la repasser en préparation."):"Saisissez le matériel <b>utilisé</b> : le <b>retour</b> (préparé − utilisé) se calcule tout seul. En fin de chantier, touchez « Finaliser »."}</p>`:""}
+    ${fin?`<p class="hint" style="margin:8px 2px">${L&&!isRL()?"Fiche finalisée par le technicien : en attente du contrôle du responsable logistique.":L?"Fiche finalisée par le technicien : <b>contrôlez-la</b>. Vous pouvez corriger le préparé et l'utilisé, puis « Valider la fiche », ou la « Renvoyer au technicien » avec le motif.":"Fiche finalisée : en attente du contrôle de la logistique."}</p>`:""}${!fin?`<p class="hint" style="margin:8px 2px">${L?(f.statut==="En préparation"?"Saisissez les quantités à <b>préparer</b>, puis « Fiche prête ».":"Fiche prête : les techniciens saisissent l'utilisé et le retour. Vous pouvez la repasser en préparation."):"Saisissez le matériel <b>utilisé</b> : le <b>retour</b> (préparé − utilisé) se calcule tout seul. En fin de chantier, touchez « Finaliser »."}</p>`:""}
     <div class="toolbar"><input id="tvQ" type="search" placeholder="Rechercher une référence, un article…" value="${esc(TV.q)}" aria-label="Rechercher un article"></div>
     <div class="fchips"><button id="tvAll" aria-pressed="${!TV.only}">Tout le matériel</button><button id="tvOnly" aria-pressed="${TV.only}">${L?"Saisis":"Préparé / saisi"} · <span id="tvCnt">${tvxLines(f).length}</span></button></div>
     <div class="tvhd"><span>Article</span><span class="${canP?"ed":""}">Préparer</span><span class="${canU?"ed":""}">Utiliser</span><span class="${canU?"ed":""}">Retour</span></div>
@@ -2640,7 +2641,7 @@ function renderTvxEdit(){ const f=TV.cur; const L=TV.role==="L"; const fin=f.sta
       ${L&&f.statut==="En préparation"?`<button class="btn btn-ghost btn-sm" id="tvDel">Supprimer</button><button class="btn btn-or" id="tvReady">Fiche prête</button>`:""}
       ${L&&f.statut==="Prête"?`<button class="btn btn-ghost" id="tvBackPrep">Repasser en préparation</button>`:""}
       ${!L&&(f.statut==="Prête"||f.statut==="À corriger")?`<button class="btn btn-or" id="tvFin">${f.statut==="À corriger"?"Finaliser à nouveau":"Finaliser"}</button>`:""}
-      ${fin&&L?`<button class="btn btn-ghost" id="tvUpd">Mettre à jour le PDF</button><button class="btn btn-ghost" id="tvKo">Renvoyer au technicien</button><button class="btn btn-or" id="tvOk">Valider la fiche</button>`:""}<button class="btn btn-ghost" id="tvPdf">PDF</button></div></div></div>`;
+      ${fin&&L&&isRL()?`<button class="btn btn-ghost" id="tvUpd">Mettre à jour le PDF</button><button class="btn btn-ghost" id="tvKo">Renvoyer au technicien</button><button class="btn btn-or" id="tvOk">Valider la fiche</button>`:""}<button class="btn btn-ghost" id="tvPdf">PDF</button></div></div></div>`;
   tvxSaveState();
   if(headEdit){ $("#tvA").oninput=e=>{ f.affaire=e.target.value; tvxQueueSave(); }; $("#tvD").onchange=e=>{ f.date=e.target.value; if(f.dateEnd&&f.dateEnd<f.date) f.dateEnd=""; const el=$("#tvDays"); if(el) el.innerHTML=tvxDaysHTML(f); tvxQueueSave(); }; $("#tvT").oninput=e=>{ f.techs=e.target.value; tvxQueueSave(); }; }
   $("#tvBack").onclick=async()=>{ clearTimeout(TV.timer); if(TV.dirty) await tvxFlush(); TV.cur=null; renderList(); window.scrollTo(0,0); };
@@ -4257,6 +4258,7 @@ function openCompte(c){
     <label class="f2" for="cPw">${isNew?"Mot de passe":"Nouveau mot de passe (laisser vide pour ne pas changer)"}<span class="pwrow"><input id="cPw" type="text" autocomplete="new-password" spellcheck="false"><button type="button" class="btn btn-ghost btn-sm" id="cGen">Générer</button></span></label>
     <div class="f2" style="font-size:13px;font-weight:600">Accès<div class="checks">${G3.map(g=>`<label><input type="checkbox" value="${g}" ${c&&c.groupes.includes(g)?"checked":""} ${self&&g==="Admin"?"disabled":""}>${g==="Admin"?"Admin (Paramètres)":g}</label>`).join("")}</div></div>
     <div class="f2" style="font-size:13px;font-weight:600">Poste sur les chantiers<div class="checks">${POSTES.map(g=>`<label><input type="checkbox" value="${g}" ${c&&c.groupes.includes(g)?"checked":""}>${g==="Resp. technique"?"Responsable technique":g}</label>`).join("")}</div><span class="hint" style="margin:2px 0 0;font-weight:400">Le poste décide des fiches à remplir : partie pose pour le poseur, partie électrique pour l'électricien. Le responsable technique contrôle et valide les fiches autocontrôle. Cocher un poste donne l'accès à Construction.</span></div>
+    <div class="f2" style="font-size:13px;font-weight:600">Responsable logistique<div class="checks"><label><input type="checkbox" value="Resp. logistique" id="cRL" ${c&&c.groupes.includes("Resp. logistique")?"checked":""}>Responsable logistique</label></div><span class="hint" style="margin:2px 0 0;font-weight:400">Seul le responsable logistique valide ou renvoie les fiches travaux finalisées. Coche aussi Logistique.</span></div>
     <div class="f2" style="font-size:13px;font-weight:600">Responsable maintenance<div class="checks"><label><input type="checkbox" value="Resp. maintenance" id="cRM" ${c&&c.groupes.includes("Resp. maintenance")?"checked":""}>Responsable maintenance (admin)</label></div><span class="hint" style="margin:2px 0 0;font-weight:400">Contrôle toute la maintenance : planning de l'équipe, supervision, validation des rapports d'intervention. Coche aussi Maintenance et Admin.</span></div>
     <div class="checks"><label><input type="checkbox" id="cAct" ${!c||c.actif?"checked":""} ${self?"disabled":""}>Compte actif</label></div>
     <span class="err" id="cErr" role="alert"></span>
@@ -4265,6 +4267,7 @@ function openCompte(c){
   </form></div>`;
   document.body.appendChild(m);
   const q=sel=>m.querySelector(sel), err=t=>{ q("#cErr").textContent=t; };
+  { const rl=q("#cRL"); if(rl) rl.onchange=()=>{ if(rl.checked){ const x=m.querySelector(`.checks input[value="Logistique"]`); if(x) x.checked=true; } }; }
   { const rm=q("#cRM"); if(rm) rm.onchange=()=>{ if(rm.checked) ["Maintenance","Admin"].forEach(v=>{ const x=m.querySelector(`.checks input[value="${v}"]`); if(x&&!x.disabled) x.checked=true; }); }; }
   if(isNew) q("#cPw").value=genPassword();
   q("#cGen").onclick=()=>{ q("#cPw").value=genPassword(); };
@@ -4438,7 +4441,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1933;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1934;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
