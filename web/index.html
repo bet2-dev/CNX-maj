@@ -1985,7 +1985,7 @@ let SESSION=lsGet("cx_session");
 if(SESSION){ if(!SESSION.at){ SESSION.at=Date.now(); lsSet("cx_session",SESSION); } else if(Date.now()-SESSION.at>SESSION_DAYS*864e5){ SESSION=null; lsSet("cx_session",null); setTimeout(()=>{ try{ toast("Session expirée (30 jours) : reconnectez-vous."); }catch(e){} },800); } }
 if(SRV&&SESSION&&!wls.get("cx_wtok")){ SESSION=null; lsSet("cx_session",null); }
 let loginFails=0, loginWait=0;
-const isAdmin=()=>!!(SESSION&&(SESSION.groupes||[]).includes("Admin"));
+const isAdmin=()=>!!(SESSION&&((SESSION.groupes||[]).includes("Admin")||(SESSION.groupes||[]).includes("Assistante de direction")));
 const myGroups=()=>SESSION?(SESSION.groupes||[]):[];
 const POSTES=["Poseur","Électricien","Resp. technique"];
 const isRT=()=>isAdmin()||myGroups().includes("Resp. technique");
@@ -4259,6 +4259,7 @@ function openCompte(c){
     <label class="f2" for="cPw">${isNew?"Mot de passe":"Nouveau mot de passe (laisser vide pour ne pas changer)"}<span class="pwrow"><input id="cPw" type="text" autocomplete="new-password" spellcheck="false"><button type="button" class="btn btn-ghost btn-sm" id="cGen">Générer</button></span></label>
     <div class="f2" style="font-size:13px;font-weight:600">Accès<div class="checks">${G3.map(g=>`<label><input type="checkbox" value="${g}" ${c&&c.groupes.includes(g)?"checked":""} ${self&&g==="Admin"?"disabled":""}>${g==="Admin"?"Admin (Paramètres)":g}</label>`).join("")}</div></div>
     <div class="f2" style="font-size:13px;font-weight:600">Poste sur les chantiers<div class="checks">${POSTES.map(g=>`<label><input type="checkbox" value="${g}" ${c&&c.groupes.includes(g)?"checked":""}>${g==="Resp. technique"?"Responsable technique":g}</label>`).join("")}</div><span class="hint" style="margin:2px 0 0;font-weight:400">Le poste décide des fiches à remplir : partie pose pour le poseur, partie électrique pour l'électricien. Le responsable technique contrôle et valide les fiches autocontrôle. Cocher un poste donne l'accès à Construction.</span></div>
+    <div class="f2" style="font-size:13px;font-weight:600">Assistante de direction<div class="checks"><label><input type="checkbox" value="Assistante de direction" id="cAD" ${c&&c.groupes.includes("Assistante de direction")?"checked":""}>Assistante de direction</label></div><span class="hint" style="margin:2px 0 0;font-weight:400">Accès à toute l'appli comme un administrateur, avec la Gestion comptabilité. Coche aussi Admin et Gestion comptabilité.</span></div>
     <div class="f2" style="font-size:13px;font-weight:600">Responsable logistique<div class="checks"><label><input type="checkbox" value="Resp. logistique" id="cRL" ${c&&c.groupes.includes("Resp. logistique")?"checked":""}>Responsable logistique</label></div><span class="hint" style="margin:2px 0 0;font-weight:400">Seul le responsable logistique valide ou renvoie les fiches travaux finalisées. Coche aussi Logistique.</span></div>
     <div class="f2" style="font-size:13px;font-weight:600">Responsable maintenance<div class="checks"><label><input type="checkbox" value="Resp. maintenance" id="cRM" ${c&&c.groupes.includes("Resp. maintenance")?"checked":""}>Responsable maintenance (admin)</label></div><span class="hint" style="margin:2px 0 0;font-weight:400">Contrôle toute la maintenance : planning de l'équipe, supervision, validation des rapports d'intervention. Coche aussi Maintenance et Admin.</span></div>
     <div class="checks"><label><input type="checkbox" id="cAct" ${!c||c.actif?"checked":""} ${self?"disabled":""}>Compte actif</label></div>
@@ -4268,6 +4269,7 @@ function openCompte(c){
   </form></div>`;
   document.body.appendChild(m);
   const q=sel=>m.querySelector(sel), err=t=>{ q("#cErr").textContent=t; };
+  { const ad=q("#cAD"); if(ad) ad.onchange=()=>{ if(ad.checked) ["Admin","Gestion comptabilité"].forEach(v=>{ const x=m.querySelector(`.checks input[value="${v}"]`); if(x&&!x.disabled) x.checked=true; }); }; }
   { const rl=q("#cRL"); if(rl) rl.onchange=()=>{ if(rl.checked){ const x=m.querySelector(`.checks input[value="Logistique"]`); if(x) x.checked=true; } }; }
   { const rm=q("#cRM"); if(rm) rm.onchange=()=>{ if(rm.checked) ["Maintenance","Admin"].forEach(v=>{ const x=m.querySelector(`.checks input[value="${v}"]`); if(x&&!x.disabled) x.checked=true; }); }; }
   if(isNew) q("#cPw").value=genPassword();
@@ -4442,7 +4444,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1936;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1937;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
