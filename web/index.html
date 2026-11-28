@@ -1952,7 +1952,7 @@ const ICO={
 const GROUPS=[
   ["accueil","Accueil",[["home","Accueil"]]],
   ["construction","Construction",[["plan_c","Planning"],["fiches","Fiches"],["travaux","Travaux"],["valider","À valider"],["rapports","Rapports"]]],
-  ["maintenance","Maintenance",[["plan_m","Planning"],["supervision","Supervision"],["valider_m","À valider"]]],
+  ["maintenance","Maintenance",[["plan_m","Planning"],["valider_m","À valider"]]],
   ["logistique","Logistique",[["plan_l","Planning"],["tvx_l","Fiches travaux"],["stock","Stock"],["mouvements","Mouvements"],["arrivages","Arrivages"]]],
   ["commun","Base de données",[["cpv","CPV"],["materiel","Docs techniques"]]],
   ["bet","BET",[["recep","Réception de chantier"],["pvrec","PV de réception"]]],
@@ -3612,7 +3612,7 @@ function renderList(){
   else if(tab==="valider_m"){ if(isRM()){ VAL.m=true; renderValider(); } else { tab="plan_m"; renderWeek("plan_m"); } }
   else if(tab==="moncompte") renderMonCompte();
   else if(tab==="compta") renderCompta();
-  else if(tab==="supervision") renderSupervision();
+  else if(tab==="supervision"){ tab="plan_m"; renderWeek("plan_m"); }
   else if(tab==="comptes") renderComptes();
   else if(tab==="reglages") renderReglages();
   else renderFiches();
@@ -4438,7 +4438,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1932;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1933;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
