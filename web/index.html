@@ -1997,6 +1997,7 @@ function canEnter(g){ const need=GROUP_LOCK[g]; if(!need||isAdmin()) return true
   if(g==="construction") return gs.some(x=>POSTES.includes(x));
   if(g==="bet") return gs.includes("Resp. technique");
   if(g==="maintenance") return gs.includes("Resp. maintenance");
+  if(g==="compta") return gs.includes("Comptabilité");
   return false; }
 const isRL=()=>isAdmin()||myGroups().includes("Resp. logistique");
 const isRM=()=>isAdmin()||myGroups().includes("Resp. maintenance");
@@ -4249,7 +4250,7 @@ function genPassword(){ const cs="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXY
 function openCompte(c){
   const isNew=!c, self=!!(c&&SESSION&&SESSION.id===c.id);
   const m=document.createElement("div"); m.className="modal";
-  const G3=["Construction","Maintenance","Logistique","BET","Admin"];
+  const G3=["Construction","Maintenance","Logistique","BET","Comptabilité","Admin"];
   m.innerHTML=`<div class="box wide"><form class="form" id="cF" novalidate>
     <p style="margin:0"><b>${isNew?"Nouveau compte":"Modifier le compte"}</b></p>
     <label class="f2" for="cLogin">Identifiant<input id="cLogin" autocapitalize="none" spellcheck="false" autocomplete="off" value="${esc(c?c.login:"")}" placeholder="ex. keanu"></label>
@@ -4441,7 +4442,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1934;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1935;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
