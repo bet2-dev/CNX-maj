@@ -3949,6 +3949,7 @@ const MI_DB="22c6c1f928ca809da859c3dedf0b293b";      // Matériels Installés
 const PANNES_DB="22e6c1f928ca80e58201c825415a5a5d";  // Pannes Installations Photovoltaïques
 const clientNames=lsGet("cx_cnames")||{};
 const clientTypes=lsGet("cx_ctypes")||{};
+const clientInfo=lsGet("cx_cinfo")||{};
 const cliId=x=>String((x.clients||[])[0]||"").replace(/-/g,"");
 const cenLabel=x=>String(x.name||"").replace(/^CPV[_\s-]*/i,"").replace(/_/g," ").replace(/\s+/g," ").trim();
 const cenMany=x=>{ const id=cliId(x); return !!id&&(G.items||[]).filter(y=>cliId(y)===id).length>1; };
@@ -3960,11 +3961,11 @@ function cpvName(x){ const id=String((x.clients||[])[0]||"").replace(/-/g,""); c
 const fmtKwc=w=>w?(w/1000).toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWc":"";
 const etatClass=e=>e==="En service"?"s-ok":/venir|cours/.test(e||"")?"s-or":"s-so";
 async function resolveClientNames(items){
-  const queue=[...new Set(items.map(x=>String((x.clients||[])[0]||"").replace(/-/g,"")).filter(Boolean))].filter(i=>!clientNames[i]||clientTypes[i]===undefined);
+  const queue=[...new Set(items.map(x=>String((x.clients||[])[0]||"").replace(/-/g,"")).filter(Boolean))].filter(i=>!clientNames[i]||clientTypes[i]===undefined||clientInfo[i]===undefined);
   if(!queue.length) return; let changed=false;
-  const worker=async()=>{ while(queue.length){ const id=queue.shift(); try{ const pg=await notion("GET","pages/"+id); clientNames[id]=stripEmoji(ptxt((pg.properties||{})["Client"]))||"?"; clientTypes[id]=ptxt((pg.properties||{})["Type"])||""; changed=true; }catch(e){} } };
+  const worker=async()=>{ while(queue.length){ const id=queue.shift(); try{ const pg=await notion("GET","pages/"+id); clientNames[id]=stripEmoji(ptxt((pg.properties||{})["Client"]))||"?"; clientTypes[id]=ptxt((pg.properties||{})["Type"])||""; { const Q=pg.properties||{}; clientInfo[id]={tel:pphone(Q["Téléphone"])||"",adresse:ptxt(Q["Adresse"])||"",ville:ptxt(Q["Ville"])||"",ile:ptxt(Q["Île"])||""}; } changed=true; }catch(e){} } };
   await Promise.all([worker(),worker(),worker(),worker()]);
-  if(changed){ lsSet("cx_cnames",clientNames); lsSet("cx_ctypes",clientTypes); if(tab==="cpv"&&!cur) drawGps(); if((tab==="plan_c"||tab==="plan_m")&&!cur) drawWeek(tab); }
+  if(changed){ lsSet("cx_cnames",clientNames); lsSet("cx_ctypes",clientTypes); lsSet("cx_cinfo",clientInfo); if(tab==="cpv"&&!cur) drawGps(); if((tab==="plan_c"||tab==="plan_m"||tab==="plan_l")&&!cur) drawWeek(tab); }
 }
 function placeOf(x){ // {kind:"geo"|"link"|"addr"|"", label, go}
   const src=[x.gps,x.adresse].filter(Boolean);
@@ -4139,7 +4140,7 @@ const addDays=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; 
 function planRow(pg){ const P=pg.properties||{}; const dt=(P["Date / Heure"]||{}).date||{};
   const roll=(p,k)=>p&&p.type==="rollup"&&p.rollup&&Array.isArray(p.rollup.array)?p.rollup.array.map(x=>x[k]).filter(Boolean):[];
   return {id:pg.id,url:pg.url||nurl(pg.id),title:stripEmoji(ptxt(P["Événement"]))||"Sans titre",type:ptxt(P["Type"]),start:dt.start||"",end:dt.end||"",tech:pmulti(P["Technicien"]),
-    notes:ptxt(P["Notes"]),autre:ptxt(P["Autre"]),valid:ptxt(P["Validation"]),etat:ptxt(P["État"]),client:prel(P["Client"])[0]||"",gps:roll(P["Point GPS"],"url")[0]||"",tel:roll(P["Téléphone"],"phone_number")[0]||"",
+    notes:ptxt(P["Notes"]),autre:ptxt(P["Autre"]),valid:ptxt(P["Validation"]),etat:ptxt(P["État"]),client:prel(P["Client"])[0]||"",gps:roll(P["Point GPS"],"url")[0]||"",tel:roll(P["Téléphone"],"phone_number")[0]||"",lieu:(()=>{ const l=(P["Lieu"]||{}).place; if(!l) return ""; const la=l.lat!=null?l.lat:l.latitude, lo=l.lon!=null?l.lon:(l.lng!=null?l.lng:l.longitude); return la!=null&&lo!=null?la+","+lo:String(l.address||l.name||""); })(),
     chantier:prel(P["👷 Suivi de Chantier"])[0]||prel(P["👷 Chantier synchronisé"])[0]||""}; }
 async function loadWeek(kind,force){
   const key=kind+"|"+W.off; if(W.cache[key]&&!force){ drawWeek(kind); return; }
@@ -4172,7 +4173,9 @@ function renderWeek(kind){
   if(!W.cache[kind+"|"+W.off]&&!W.loading) loadWeek(kind);
 }
 function isMe(t){ if(!SESSION) return false; const toks=(String(SESSION.nom||"")+" "+String(SESSION.login||"")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").split(/[\s._-]+/);
-  return toks.includes(String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")); }
+  const w=String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim(); if(w.length<2) return false;
+  const near1=(a,b)=>{ if(Math.abs(a.length-b.length)>1) return false; let i=0,j=0,d=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){ i++; j++; continue; } if(++d>1) return false; if(a.length>b.length) i++; else if(b.length>a.length) j++; else { i++; j++; } } return d+(a.length-i)+(b.length-j)<=1; };
+  return toks.some(k=>k.length>1&&(k===w||(Math.min(k.length,w.length)>=4&&(k.startsWith(w)||w.startsWith(k)))||(k.length>=6&&w.length>=6&&near1(k,w)))); }
 function drawWeek(kind){
   const el=$("#wRes"); if(!el) return;
   const nr=notionReady(); if(nr){ el.innerHTML=notReadyHTML(nr); bindCommon(el); return; }
@@ -4187,14 +4190,17 @@ function drawWeek(kind){
     h+=`<div class="day ${k===today?"today":""}"><h3>${esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})))}${k===today?`<span class="td">Aujourd'hui</span>`:""}</h3>`;
     h+=evs.length?`<div class="list">${evs.map(e=>{ const ix=items.indexOf(e); const multi=e.end&&e.end.slice(0,10)!==e.start.slice(0,10);
       const tm=e.start.includes("T")&&e.start.slice(0,10)===k?e.start.slice(11,16).replace(":","h"):multi?"Sur plusieurs jours":"Journée";
-      const cn=e.client&&clientNames[e.client.replace(/-/g,"")]; const g=e.gps?(geoFrom(e.gps)?dirUrl(geoFrom(e.gps).lat+","+geoFrom(e.gps).lng):(String(e.gps).match(/https?:\/\/\S+/)||[])[0]):"";
+      const cn=e.client&&clientNames[e.client.replace(/-/g,"")]; const ci=e.client?clientInfo[e.client.replace(/-/g,"")]:null;
+      let g=e.gps?(geoFrom(e.gps)?dirUrl(geoFrom(e.gps).lat+","+geoFrom(e.gps).lng):(String(e.gps).match(/https?:\/\/\S+/)||[])[0]):"";
+      if(!g&&e.lieu) g=dirUrl(e.lieu); if(!g&&ci&&ci.adresse) g=dirUrl([ci.adresse,ci.ville,ci.ile,"Polynésie française"].filter(Boolean).join(", "));
+      const telTxt=String(e.tel||(ci&&ci.tel)||"").trim(), telNum=telTxt.replace(/[^\d+]/g,"");
       const fiche=kind==="plan_c"?fiches.find(f=>f.notion&&f.notion.eventUrl===e.url):null;
       return `<div class="card ev ${kind==="plan_m"?"m":""}"><span class="tm">${esc(tm)}${e.type&&kind==="plan_m"?" · "+esc(e.type.replace(/^\d+ - /,"")):""}</span>
         <span class="c">${esc(e.title)}</span>${cn&&cn!=="?"&&!e.title.toLowerCase().includes(cn.toLowerCase().split(" ")[0])?`<span class="m" style="font-size:13px;color:var(--muted)">Client : ${esc(cn)}</span>`:""}
         ${e.tech.length?`<div class="who">${e.tech.map(t=>`<span class="${isMe(t)?"me":""}">${esc(t)}</span>`).join("")}</div>`:`<span class="m" style="font-size:12.5px;color:var(--muted)">Équipe non définie</span>`}
         <div class="acc-chips">${e.valid?`<span class="chip ${e.valid==="Validé"?"s-ok":"s-or"}">${esc(e.valid)}</span>`:""}${e.etat&&e.etat!=="Pas commencé"?`<span class="chip ${e.etat==="Terminé"?"s-so":"s-or"}">${esc(e.etat)}</span>`:""}</div>
         ${e.notes||e.autre?`<span class="m" style="font-size:13px">${esc([e.notes,e.autre].filter(Boolean).join(" · "))}</span>`:""}
-        <div class="acts">${kind==="plan_c"?`<button class="btn ${fiche?"btn-ghost":"btn-or"} btn-sm" data-wf="${ix}">${fiche?"Ouvrir la fiche":"Démarrer la fiche"}</button>`:""}${g?`<button class="btn btn-ghost btn-sm" data-url="${esc(g)}">Itinéraire</button>`:""}</div></div>`; }).join("")}</div>`
+        <div class="acts">${kind==="plan_c"?`<button class="btn ${fiche?"btn-ghost":"btn-or"} btn-sm" data-wf="${ix}">${fiche?"Ouvrir la fiche":"Démarrer la fiche"}</button>`:""}${g?`<button class="btn btn-ghost btn-sm" data-url="${esc(g)}">📍 Itinéraire</button>`:""}${telNum.length>=6?`<button class="btn btn-ghost btn-sm" data-url="tel:${esc(telNum)}" aria-label="Appeler le client au ${esc(telTxt)}">📞 ${esc(telTxt)}</button>`:""}</div></div>`; }).join("")}</div>`
       :`<div class="none">Rien de prévu${W.mine||isFieldTech()?" pour vous":""}.</div>`;
     h+=`</div>`; }
   if(W.loading) h+=`<div class="vmsg">Mise à jour…</div>`;
@@ -4446,7 +4452,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1938;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1939;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
