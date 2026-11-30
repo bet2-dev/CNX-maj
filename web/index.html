@@ -1952,7 +1952,7 @@ const ICO={
 const GROUPS=[
   ["accueil","Accueil",[["home","Accueil"]]],
   ["construction","Construction",[["plan_c","Planning"],["fiches","Fiches"],["travaux","Travaux"],["valider","À valider"],["rapports","Rapports"]]],
-  ["maintenance","Maintenance",[["plan_m","Planning"],["valider_m","À valider"]]],
+  ["maintenance","Maintenance",[["plan_m","Planning"],["mnt_rap","Rapports"],["valider_m","À valider"]]],
   ["logistique","Logistique",[["plan_l","Planning"],["tvx_l","Fiches travaux"],["stock","Stock"],["mouvements","Mouvements"],["arrivages","Arrivages"]]],
   ["commun","Base de données",[["cpv","CPV"],["materiel","Docs techniques"]]],
   ["bet","BET",[["recep","Réception de chantier"],["pvrec","PV de réception"]]],
@@ -2066,7 +2066,7 @@ function renderLogin(g){
 
 const HOME_TILES=[
   ["construction","Construction","Planning · Fiches · Travaux · Rapports"],
-  ["maintenance","Maintenance","Planning · Supervision des centrales"],
+  ["maintenance","Maintenance","Planning · Rapports d'intervention · À valider"],
   ["logistique","Logistique","Planning · Fiches travaux · Stock · Arrivages"],
   ["commun","Base de données","CPV · Docs techniques"],
   ["bet","BET","Réception de chantier · PV de réception"],
@@ -3611,7 +3611,8 @@ function renderList(){
   else if(tab==="pvrec") renderPv();
   else if(tab==="recep") renderRecep();
   else if(tab==="valider"){ if(isRT()){ VAL.m=false; renderValider(); } else { tab="fiches"; renderFiches(); } }
-  else if(tab==="valider_m"){ if(isRM()){ VAL.m=true; renderValider(); } else { tab="plan_m"; renderWeek("plan_m"); } }
+  else if(tab==="mnt_rap"){ if(MN.tab!=="mnt_rap"){ MN.f="todo"; MN.list=null; MN.tab="mnt_rap"; } renderMntRap(); }
+  else if(tab==="valider_m"){ if(isRM()){ VAL.m=true; if(MN.tab!=="valider_m"){ MN.f="val"; MN.list=null; MN.tab="valider_m"; } renderMntRap(); } else { tab="plan_m"; renderWeek("plan_m"); } }
   else if(tab==="moncompte") renderMonCompte();
   else if(tab==="compta") renderCompta();
   else if(tab==="supervision"){ tab="plan_m"; renderWeek("plan_m"); }
@@ -4141,7 +4142,7 @@ function planRow(pg){ const P=pg.properties||{}; const dt=(P["Date / Heure"]||{}
   const roll=(p,k)=>p&&p.type==="rollup"&&p.rollup&&Array.isArray(p.rollup.array)?p.rollup.array.map(x=>x[k]).filter(Boolean):[];
   return {id:pg.id,url:pg.url||nurl(pg.id),title:stripEmoji(ptxt(P["Événement"]))||"Sans titre",type:ptxt(P["Type"]),start:dt.start||"",end:dt.end||"",tech:pmulti(P["Technicien"]),
     notes:ptxt(P["Notes"]),autre:ptxt(P["Autre"]),valid:ptxt(P["Validation"]),etat:ptxt(P["État"]),client:prel(P["Client"])[0]||"",gps:roll(P["Point GPS"],"url")[0]||"",tel:roll(P["Téléphone"],"phone_number")[0]||"",lieu:(()=>{ const l=(P["Lieu"]||{}).place; if(!l) return ""; const la=l.lat!=null?l.lat:l.latitude, lo=l.lon!=null?l.lon:(l.lng!=null?l.lng:l.longitude); return la!=null&&lo!=null?la+","+lo:String(l.address||l.name||""); })(),
-    chantier:prel(P["👷 Suivi de Chantier"])[0]||prel(P["👷 Chantier synchronisé"])[0]||""}; }
+    chantier:prel(P["👷 Suivi de Chantier"])[0]||prel(P["👷 Chantier synchronisé"])[0]||"",cen:prel(P["🌞 Centrales Solaires"])[0]||"",contrat:prel(P["🛠 Maintenance synchronisée"])[0]||""}; }
 async function loadWeek(kind,force){
   const key=kind+"|"+W.off; if(W.cache[key]&&!force){ drawWeek(kind); return; }
   if(notionReady()){ drawWeek(kind); return; }
@@ -4200,14 +4201,550 @@ function drawWeek(kind){
         ${e.tech.length?`<div class="who">${e.tech.map(t=>`<span class="${isMe(t)?"me":""}">${esc(t)}</span>`).join("")}</div>`:`<span class="m" style="font-size:12.5px;color:var(--muted)">Équipe non définie</span>`}
         <div class="acc-chips">${e.valid?`<span class="chip ${e.valid==="Validé"?"s-ok":"s-or"}">${esc(e.valid)}</span>`:""}${e.etat&&e.etat!=="Pas commencé"?`<span class="chip ${e.etat==="Terminé"?"s-so":"s-or"}">${esc(e.etat)}</span>`:""}</div>
         ${e.notes||e.autre?`<span class="m" style="font-size:13px">${esc([e.notes,e.autre].filter(Boolean).join(" · "))}</span>`:""}
-        <div class="acts">${kind==="plan_c"?`<button class="btn ${fiche?"btn-ghost":"btn-or"} btn-sm" data-wf="${ix}">${fiche?"Ouvrir la fiche":"Démarrer la fiche"}</button>`:""}${g?`<button class="btn btn-ghost btn-sm" data-url="${esc(g)}">📍 Itinéraire</button>`:""}${telNum.length>=6?`<button class="btn btn-ghost btn-sm" data-url="tel:${esc(telNum)}" aria-label="Appeler le client au ${esc(telTxt)}">📞 ${esc(telTxt)}</button>`:""}</div></div>`; }).join("")}</div>`
+        <div class="acts">${kind==="plan_c"?`<button class="btn ${fiche?"btn-ghost":"btn-or"} btn-sm" data-wf="${ix}">${fiche?"Ouvrir la fiche":"Démarrer la fiche"}</button>`:""}${kind==="plan_m"?(r=>`<button class="btn ${r?"btn-ghost":"btn-or"} btn-sm" data-wmr="${ix}">${r?(r.status==="À valider"?"Rapport envoyé":"Ouvrir le rapport"):"Démarrer le rapport"}</button>`)(mntGet(e.id)):""}${g?`<button class="btn btn-ghost btn-sm" data-url="${esc(g)}">📍 Itinéraire</button>`:""}${telNum.length>=6?`<button class="btn btn-ghost btn-sm" data-url="tel:${esc(telNum)}" aria-label="Appeler le client au ${esc(telTxt)}">📞 ${esc(telTxt)}</button>`:""}</div></div>`; }).join("")}</div>`
       :`<div class="none">Rien de prévu${W.mine||isFieldTech()?" pour vous":""}.</div>`;
     h+=`</div>`; }
   if(W.loading) h+=`<div class="vmsg">Mise à jour…</div>`;
   el.innerHTML=h; bindCommon(el);
   el.querySelectorAll("[data-wf]").forEach(b=>b.onclick=()=>{ const e=items[+b.dataset.wf];
     ficheFromPlan({url:e.url,title:e.title,start:e.start.slice(0,10),tech:e.tech,notes:e.notes,chantier:e.chantier?nurl(e.chantier):""}); });
+  el.querySelectorAll("[data-wmr]").forEach(b=>b.onclick=()=>mntFromEvent(items[+b.dataset.wmr]));
 }
+/* ================= MAINTENANCE — RAPPORTS D'INTERVENTION (onglet Maintenance) =================
+   Planning Notion (2 - Maintenance / 3 - Intervention) → rapport sur le téléphone → « À valider »
+   → le responsable maintenance corrige si besoin, valide et signe → PDF dans 📄 Rapports d'intervention Maintenance.
+   Données de travail : brouillon sur le téléphone + copie dans la page Notion du rapport (blocs « CNX_DATA » / « CNX_PHOTO »),
+   ce qui permet à deux techniciens d'envoyer leurs photos sur la même intervention. */
+const MNT_L={etat:["BON","MOYEN","MAUVAIS"],proprete:["Propre","Sale"],ouinon:["OUI","NON"],fait:["Réalisé","Non réalisé"],conf:["Conforme","Non conforme"]};
+const MNT_SECS=[
+ ["modules","Modules photovoltaïques",[["etat_mod","Etat des modules","etat"],["prop_mod","Propreté des modules","proprete"],["masques","Présence de masques éventuels","ouinon"],["nett_mod","Nettoyage des modules","fait"],["hotspot","Présence de cellules avec HOT SPOT","ouinon"],["fissurees","Présence de cellules fissurées","ouinon"]]],
+ ["chassis","Châssis",[["ancrages","Vérification des ancrages","fait"],["visseries","Vérification des visseries modules","fait"],["resist","Vérification de la résistance mécanique de l'ensemble","fait"],["etanch_toit","Contrôle de l'étanchéité de la toiture","fait"],["terre_chas","Vérification de la terre des châssis","fait"]]],
+ ["cablerie","Câblerie",[["etat_cab","Etat des câbles","etat"],["fix_chem","Fixation des chemins de câbles / goulottes","etat"],["etat_chem","Etat des chemins de câbles / goulottes","etat"],["etat_gaine","Etat de / des gaine(s) en toiture","etat"]]],
+ ["cofdc","Coffret(s) protections DC",[["dc_etat","Etat général","etat"],["dc_etanch","Contrôle étanchéité","etat"],["dc_depous","Dépoussiérage","fait"],["dc_serr","Vérification des serrages","fait"],["dc_presse","Vérification des presses-étoupes","fait"],["dc_passages","Vérification des passages de câbles","fait"],["dc_parafou","Contrôle des parafoudres DC","fait"],["dc_intersec","Vérification des inter-sectionneurs DC","fait"],["dc_fusibles","Vérification des fusibles DC","fait"]]],
+ ["cofac","Coffret(s) protections AC",[["ac_etat","Etat général","etat"],["ac_etanch","Contrôle étanchéité","etat"],["ac_depous","Dépoussiérage","fait"],["ac_serr","Vérification des serrages","fait"],["ac_presse","Vérification des presses-étoupes","fait"],["ac_passages","Vérification des passages de câbles","fait"],["ac_disjdiff","Test du disjoncteur différentiel","conf"],["ac_interdif","Test de l'inter-différentiel","conf"],["ac_disj","Test du disjoncteur","conf"],["ac_parafou","Vérification du parafoudre AC","conf"]]]];
+const MNT_BADYES=new Set(["masques","hotspot","fissurees"]);
+const MNT_T=[["t_1_2","Tension entre PH1 / PH2",0],["t_1_3","Tension entre PH1 / PH3",0],["t_2_3","Tension entre PH2 / PH3",0],["t_1_n","Tension entre PH1 / N",1],["t_2_n","Tension entre PH2 / N",0],["t_3_n","Tension entre PH3 / N",0],["t_n_t","Tension entre N / T",1],["t_1_t","Tension entre PH1 / T",1],["t_2_t","Tension entre PH2 / T",0],["t_3_t","Tension entre PH3 / T",0]];
+const MNT_EQ={
+ ond:{t:"Onduleur",id:[["marque","Marque",1],["type","Type",1],["serie","N° de série",1]],mes:[["prod","Production","kWh",1]],
+  ctl:[["deco","Test de déconnection et synchronisation","conf"],["vent","Controle du/des ventilateur(s)","conf"],["nett","Nettoyage de l'onduleur","fait"],["nettv","Nettoyage des ventilateurs et opercules","fait"],["ecran","Lisibilité de l'écran","etat"]]},
+ mp:{t:"Module de puissance",id:[["marque","Marque",1],["type","Type",1],["serie","N° de série",1],["firm","Version du firmware",0]],mes:[["soc","SOC","%",0],["bus","Tension du bus","V",0],["energie","Relevé de l'énergie produite totale","kWh",0]],
+  ctl:[["connond","Test de connection avec onduleur","conf"],["comm","Contrôle de la communication","conf"],["nettbat","Nettoyage module et bloc batterie(s)","fait"],["nettv","Nettoyage des ventilateurs et opercules","fait"],["led","Lisibilité du bandeau LED","etat"],["etat","Etat général","etat"]]},
+ bat:{t:"Batterie",id:[["marque","Marque",1],["type","Type",1],["serie","N° de série",1],["firm","Version du firmware",0]],mes:[["bloc","Tension bloc","V",0],["soc","SOC","%",0],["energie","Relevé de l'énergie produite totale","kWh",0]],
+  ctl:[["fonc","Test de fonctionnement","conf"],["comm","Controle communication","conf"],["etat","Etat général","etat"]]}};
+const MNT_VOC=[["m101","MPPT 1 / 101"],["m102","MPPT 1 / 102"],["m103","MPPT 1 / 103"],["m104","MPPT 1 / 104"],["m105","MPPT 2 / 105"],["m106","MPPT 2 / 106"],["m107","MPPT 2 / 107"],["m108","MPPT 2 / 108"]];
+const MNT_PH=[["AV","Avant nettoyage"],["AP","Après nettoyage"],["ELEC","Coffret / électrique"],["OND","Onduleur / batterie"],["AUTRE","Autre"]];
+const MNT_PH_REQ=["AV","AP","ELEC"];
+const MNT_TYPES=["Maintenance Préventive","Maintenance Curative","Dépannage / Urgence","Contrôle","Autre"];
+const MNT_NIV=["Maintenance préventive Niveau 1","Maintenance préventive Niveau 2","Maintenance préventive Niveau 3"];
+const MNT_CONCL=["Fonctionnement correct de la centrale photovoltaïque. Aucune anomalie relevée.","Centrale fonctionnelle. Points de vigilance signalés dans le rapport, à recontrôler à la prochaine visite."];
+const MNT_ST_DRAFT="En cours";
+const MNT_BRANDS=["HUAWEI","FRONIUS","SMA","DELTA","GOODWE","GROWATT","INGETEAM","KACO","KOSTAL","REFUSOL","SIEMENS","SOLAREDGE","SOLAX","STECA","SUNGROW","TENESOL"];
+/* types connus par marque : [type, [nombre de MPPT, entrées par MPPT]] — sans préréglage = configuration standard 2 MPPT × 3 entrées */
+const MNT_OND_TYPES={HUAWEI:[["SUN2000-3KTL-L1"],["SUN2000-5KTL-L1"],["SUN2000-6KTL-L1"],["SUN2000-3KTL-M1"],["SUN2000-5KTL-M1"],["SUN2000-6KTL-M1"],["SUN2000-8KTL-M1"],["SUN2000-10KTL-M1"],["SUN2000-8K-LC0"],["SUN2000-10K-LC0"],["SUN2000-5K-MAP0"],["SUN2000-6K-MAP0"],["SUN2000-8K-MAP0"],["SUN2000-10K-MAP0"],["SUN2000-12K-MAP0"],["SUN2000-12KTL-M5"],["SUN2000-20KTL-M3"],["SUN2000-30KTL-M3",[4,2]],["SUN2000-40KTL-M3",[4,2]],["SUN2000-50KTL-M3"],["SUN2000-100KTL-M1",[10,2]],["SUN2000-115KTL-M2",[10,2]]],
+  FRONIUS:[["Primo 3.0-1"],["Primo 5.0-1"],["Symo 10.0-3-M"],["Symo 15.0-3-M"],["Symo 20.0-3-M"]],SMA:[["Sunny Boy 5.0"],["Sunny Tripower 10.0"]]};
+const MNT_CAP={AV:"Avant le nettoyage des panneaux photovoltaïques.",AP:"Après le nettoyage des panneaux photovoltaïques.",ELEC:"Après vérification des tensions, serrages des câbles du coffret AC/DC.",OND:"Nettoyage du ventilateur et vérification des connectiques de l'onduleur.",AUTRE:"Après interventions et remise en service de la centrale solaire."};
+const mntNorm=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function mntPreset(o){ const L=MNT_OND_TYPES[String(o.marque||"").toUpperCase()]||[]; const t=mntNorm(o.type); const x=L.find(e=>mntNorm(e[0])===t); return x&&x[1]?x[1]:null; }
+function mntVoc(o){ const pre=mntPreset(o); const n=Math.max(1,Math.min(20,+o.nmppt||(pre?pre[0]:2))), per=pre?pre[1]:3; const keys=[]; let pv=0;
+  for(let a=1;a<=n;a++) for(let j=1;j<=per;j++){ pv++; keys.push(["v_"+a+"_"+pv,`MPPT ${a} / PV ${pv}`]); } return {n,per,keys}; }
+function mntKnown(){ const k=MN.known&&MN.known.brands?MN.known:(lsGet("cx_mnt_known")||{brands:[],types:{}}); const L=lsGet("cx_mnt_learn")||{brands:[],types:{}};
+  const brands=[...new Set((k.brands||[]).concat(L.brands||[]))], types={}; [k.types||{},L.types||{}].forEach(T=>Object.keys(T).forEach(b=>{ types[b]=[...new Set((types[b]||[]).concat(T[b]))]; }));
+  return {brands,types,all:[...new Set(Object.values(types).flat())]}; }
+function mntTypes(br){ br=String(br||"").toUpperCase(); const K=mntKnown(); return [...new Set((MNT_OND_TYPES[br]||[]).map(x=>x[0]).concat(K.types[br]||[]))]; }
+function mntLearn(kind,val,brand){ const L=lsGet("cx_mnt_learn")||{brands:[],types:{}}; if(kind==="brand"){ if(!L.brands.includes(val)) L.brands.push(val); }
+  else { const b=String(brand||"").toUpperCase()||"AUTRE"; L.types[b]=L.types[b]||[]; if(!L.types[b].includes(val)) L.types[b].push(val); } lsSet("cx_mnt_learn",L); }
+async function mntLoadKnown(){ if(MN.known) return; MN.known={loading:true}; if(notionReady()) return;
+  try{ const rows=await queryAll(MI_DB,{property:"Type",select:{equals:"Onduleur"}}); const brands=new Set(), types={};
+    rows.forEach(r=>{ const P=r.properties||{}; const b=ptxt(P["Marque"]).trim().toUpperCase(), t=ptxt(P["Désignation"]).trim(); if(b) brands.add(b); if(b&&t){ types[b]=types[b]||[]; if(!types[b].includes(t)) types[b].push(t); } });
+    MN.known={brands:[...brands],types}; lsSet("cx_mnt_known",MN.known); }catch(e){} }
+function mntSuggest(list,v){ const n=mntNorm(v); if(!n) return ""; let best="",bd=99; const lev=(a,b)=>{ const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j;
+    for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; };
+  [...new Set(list)].forEach(x=>{ if(x===v) return; const dd=mntNorm(x)===n?0:lev(mntNorm(x),n); if(dd<bd){ bd=dd; best=x; } }); return bd<=2?best:""; }
+const mntPhSorted=m=>m.photos.slice().sort((a,b)=>MNT_PH.findIndex(x=>x[0]===a.cat)-MNT_PH.findIndex(x=>x[0]===b.cat)||String(a.at||"").localeCompare(String(b.at||"")));
+const MN={cur:null,list:null,f:"todo",err:"",loading:false,busy:false,sec:null,known:null};
+
+const mntMe=()=>SESSION?(SESSION.nom||SESSION.login||""):"";
+const mntCanVal=()=>typeof isRM==="function"?isRM():isAdmin();
+const mntNum=v=>{ const s=String(v??"").trim().replace(/\s/g,"").replace(",","."); return s!==""&&isFinite(+s); };
+const mntBad=(k,v)=>MNT_BADYES.has(k)?v==="OUI":["MOYEN","MAUVAIS","Sale","Non réalisé","Non conforme"].includes(v);
+function mntGet(id){ try{ return JSON.parse(localStorage.getItem("cx_mnt_"+id)||"null"); }catch(e){ return null; } }
+function mntSave(){ const m=MN.cur; if(!m) return; m.updatedAt=Date.now();
+  try{ localStorage.setItem("cx_mnt_"+m.id,JSON.stringify(m)); }
+  catch(e){ try{ const c=JSON.parse(JSON.stringify(m)); c.photos.forEach(p=>{ if(p.blk) p.data=""; }); localStorage.setItem("cx_mnt_"+m.id,JSON.stringify(c)); }
+    catch(e2){ toast("Mémoire du téléphone pleine : touchez « Enregistrer » pour envoyer les photos dans Notion."); } }
+  const idx=lsGet("cx_mnt_idx")||[]; if(!idx.includes(m.id)){ idx.push(m.id); lsSet("cx_mnt_idx",idx); } }
+function mntDrop(id){ try{ localStorage.removeItem("cx_mnt_"+id); }catch(e){} lsSet("cx_mnt_idx",(lsGet("cx_mnt_idx")||[]).filter(x=>x!==id)); }
+function mntBlank(o){ return mntFix(Object.assign({id:"",ev:"",evTitle:"",date:ymd(new Date()),type:"Maintenance Préventive",niveau:"",num:"",cen:null,contrat:"",tech:mntMe(),techs:[],role:"main",by:mntMe(),
+  cfg:{res:"",ond:1,mp:0,bat:[],ok:false},v:{},edt:{nr:false,motif:""},ond:[],mp:[],bat:[],cura:"",nat:"",concl:"",sig:{tech:"",cli:"",cliNom:"",abs:""},photos:[],note:"",
+  t0:Date.now(),t1:0,page:"",dataBlk:"",del:[],status:"",com:"",log:[],adm:false,updatedAt:Date.now()},o||{})); }
+function mntFix(m){ m.cfg=m.cfg||{}; const c=m.cfg; ["ond","mp"].forEach(k=>c[k]=Math.max(0,Math.min(8,+c[k]||0))); c.bat=Array.isArray(c.bat)?c.bat:[];
+  while(c.bat.length<c.mp) c.bat.push(0); m.com=m.com||{}; m.v=m.v||{}; m.edt=m.edt||{nr:false,motif:""}; m.sig=m.sig||{}; m.photos=m.photos||[]; m.log=m.log||[]; m.del=m.del||[];
+  m.ond=m.ond||[]; while(m.ond.length<c.ond) m.ond.push({ch:1}); m.mp=m.mp||[]; while(m.mp.length<c.mp) m.mp.push({});
+  m.bat=m.bat||[]; for(let i=0;i<c.mp;i++){ m.bat[i]=m.bat[i]||[]; while(m.bat[i].length<(+c.bat[i]||0)) m.bat[i].push({}); } return m; }
+const mntTens=m=>MNT_T.filter(t=>m.cfg.res==="tri"||t[2]);
+function mntTechs(m){ const low=String(m.tech||"").toLowerCase(); return [m.tech].concat((m.techs||[]).filter(t=>t&&!low.includes(String(t).toLowerCase()))).filter(Boolean).join(", "); }
+function mntTitle(m){ return `RAP_${m.num||"—"} — ${(m.cen&&m.cen.name)||stripEmoji(m.evTitle)||"Centrale ?"} — ${frDate(m.date)}`; }
+function mntGetP(m,path){ return path.split(".").reduce((o,k)=>o==null?undefined:o[k],m); }
+function mntSetP(m,path,val){ const ks=path.split("."); let o=m; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]={}; o=o[ks[i]]; } const old=o[ks[ks.length-1]];
+  o[ks[ks.length-1]]=val; if(m.adm&&String(old??"")!==String(val??"")) m.log.push({p:path,l:mntLabel(path),o:String(old??""),n:String(val??""),by:mntMe(),at:new Date().toISOString()}); }
+function mntLabel(path){ const ks=path.split(".");
+  if(ks[0]==="v"){ for(const [,st,it] of MNT_SECS){ const x=it.find(i=>i[0]===ks[1]); if(x) return st+" — "+x[1]; } const t=MNT_T.find(i=>i[0]===ks[1]); if(t) return t[1]; if(ks[1]==="edt_conso") return "Compteur consommation 1.8.0"; if(ks[1]==="edt_revente") return "Compteur revente surplus 2.8.0"; }
+  const nm=(E,k)=>{ const all=E.id.concat(E.mes,E.ctl); const x=all.find(i=>i[0]===k); if(x) return x[1]; const v=/^v_(\d+)_(\d+)$/.exec(k); return v?`MPPT ${v[1]} / PV ${v[2]} (Voc)`:k==="nmppt"?"Nombre de MPPT":k; };
+  if(ks[0]==="ond") return `Onduleur ${+ks[1]+1} — ${nm(MNT_EQ.ond,ks[2])}`; if(ks[0]==="mp") return `Module de puissance ${+ks[1]+1} — ${nm(MNT_EQ.mp,ks[2])}`;
+  if(ks[0]==="bat") return `Batterie ${+ks[1]+1}${+ks[2]+1} — ${nm(MNT_EQ.bat,ks[3])}`;
+  return ({cura:"Maintenance curative nécessaire",nat:"Nature de l'intervention à prévoir",concl:"Conclusion",num:"N° intervention",type:"Type d'intervention",niveau:"Niveau"})[ks[0]]||path; }
+
+/* ---------- ce qui manque avant de pouvoir terminer ---------- */
+function mntMissing(m){ const out=[]; const add=(a,l,p)=>out.push({a,l,p:p||""}); const c=m.cfg;
+  if(!m.cen||!m.cen.id) add("int","Centrale rattachée au rapport");
+  if(!m.type) add("int","Type d'intervention","type");
+  if(!c.res) add("cfg","Réseau monophasé ou triphasé");
+  if(!c.ok) add("cfg","Configuration de la centrale à confirmer");
+  if(c.ok&&c.res){
+    MNT_SECS.forEach(([sk,st,items])=>items.forEach(([k,l])=>{ if(!m.v[k]) add(sk,l,"v."+k); }));
+    mntTens(m).forEach(([k,l])=>{ if(!mntNum(m.v[k])) add("cofac",l,"v."+k); });
+    const eq=(E,o,base,a)=>{ E.id.concat(E.mes.map(x=>[x[0],x[1],x[3]])).forEach(([k,l,r])=>{ if(r&&!String(o[k]||"").trim()) add(a,l,base+"."+k); }); E.ctl.forEach(([k,l])=>{ if(!o[k]) add(a,l,base+"."+k); }); };
+    for(let i=0;i<c.ond;i++){ const o=m.ond[i], b="ond."+i, a="ond"+i;
+      if(!o.marque||o.marque==="Autre") add(a,"Marque",b+".marque"); if(!o.type||o.type==="Autre") add(a,"Type",b+".type");
+      if(!String(o.serie||"").trim()) add(a,"N° de série",b+".serie"); if(!mntNum(o.prod)) add(a,"Production",b+".prod");
+      if(!mntVoc(o).keys.some(([k])=>mntNum(o[k]))) add(a,"Au moins une tension Voc (une par chaîne branchée)",b+".v_1_1");
+      MNT_EQ.ond.ctl.forEach(([k,l])=>{ if(!o[k]) add(a,l,b+"."+k); }); }
+    for(let i=0;i<c.mp;i++){ eq(MNT_EQ.mp,m.mp[i],"mp."+i,"mp"+i); for(let j=0;j<(+c.bat[i]||0);j++) eq(MNT_EQ.bat,m.bat[i][j],"bat."+i+"."+j,"bat"+i+"_"+j); }
+    if(m.edt.nr){ if(!String(m.edt.motif||"").trim()) add("edt","Compteur non relevable : motif","edt.motif"); }
+    else { if(!mntNum(m.v.edt_conso)) add("edt","Compteur consommation 1.8.0","v.edt_conso"); if(!mntNum(m.v.edt_revente)) add("edt","Compteur revente surplus 2.8.0","v.edt_revente"); }
+    if(!m.cura) add("fin","Maintenance curative nécessaire : OUI / NON","cura"); if(m.cura==="OUI"&&!String(m.nat||"").trim()) add("fin","Nature de l'intervention à prévoir","nat");
+    if(!String(m.concl||"").trim()) add("fin","Conclusion","concl");
+    if(!m.sig.tech) add("sig","Signature du technicien"); if(!m.sig.cli&&!String(m.sig.abs||"").trim()) add("sig","Signature du client, ou motif d'absence","sig.abs"); }
+  MNT_PH_REQ.forEach(k=>{ if(!m.photos.some(p=>p.cat===k)) add("ph","Photo « "+MNT_PH.find(x=>x[0]===k)[1]+" »"); });
+  return out; }
+
+/* ---------- Notion : centrale, matériel installé, page du rapport ---------- */
+async function mntCenInfo(id){ const pg=await notion("GET","pages/"+id); const P=pg.properties||{};
+  const o={id:pg.id,name:stripEmoji(ptxt(P["Nom de la Centrale"]))||"Centrale",commune:ptxt(P["Commune"]),ile:ptxt(P["Île"]),wc:pnum(P["Puissance (Wc)"]),res:ptxt(P["Réseau"]),sto:ptxt(P["Stockage (kWh)"]),client:"",clientId:prel(P["Client"])[0]||""};
+  if(o.clientId){ try{ const c=await notion("GET","pages/"+o.clientId); o.client=stripEmoji(ptxt((c.properties||{})["Client"])); }catch(e){} } return o; }
+async function mntPrefill(m){ if(!m.cen||!m.cen.id||m.cfg.ok) return false; const c=m.cfg; let n=0;
+  try{ const ce=await mntCenInfo(m.cen.id); m.cen=Object.assign(m.cen,ce); }catch(e){}
+  if(!c.res&&m.cen.res){ c.res=/tri/i.test(m.cen.res)?"tri":/mono/i.test(m.cen.res)?"mono":""; if(c.res) n++; }
+  let rows=[]; try{ rows=(await queryAll(MI_DB,{property:"🌞 Centrales Solaires 1",relation:{contains:m.cen.id}})).filter(r=>!pchkb((r.properties||{})["Remplacé"])); }catch(e){}
+  const R=rows.map(r=>{ const P=r.properties||{}; return {sn:ptxt(P["Numéro de série"]),type:ptxt(P["Type"]),des:ptxt(P["Désignation"]),marque:ptxt(P["Marque"])}; });
+  const onds=R.filter(x=>/onduleur/i.test(x.type)), bats=R.filter(x=>/batterie/i.test(x.type)), mps=bats.filter(x=>/C0|KW/i.test(x.des)), cells=bats.filter(x=>!/C0|KW/i.test(x.des));
+  if(onds.length){ c.ond=onds.length; n++; } const sto=+String(m.cen.sto||"").replace(",",".")||0;
+  if(mps.length||cells.length||sto>0){ c.mp=Math.max(1,mps.length||(cells.length?1:Math.ceil(sto/15))); const per=cells.length?Math.ceil(cells.length/c.mp):Math.max(1,Math.round(sto/5/c.mp)); c.bat=Array.from({length:c.mp},()=>per); n++; }
+  mntFix(m); const put=(o,x)=>{ if(!o.marque&&x.marque) o.marque=x.marque.toUpperCase(); if(!o.type&&x.des) o.type=x.des; if(!o.serie&&x.sn) o.serie=x.sn; };
+  onds.forEach((x,i)=>m.ond[i]&&put(m.ond[i],x)); mps.forEach((x,i)=>m.mp[i]&&put(m.mp[i],x)); let k=0; for(let i=0;i<c.mp;i++) for(let j=0;j<(+c.bat[i]||0);j++){ const x=cells[k++]; if(x) put(m.bat[i][j],x); }
+  if(n) m.cfgFrom=m.cen.name; return n>0; }
+async function mntFindPage(m){ if(!m.cen||!m.cen.id) return null;
+  const j=await notion("POST","databases/"+RAPPORT_DB+"/query",{page_size:5,filter:{and:[{property:"🌞 Centrale solaire",relation:{contains:m.cen.id}},{property:"Date",date:{equals:m.date}}]}});
+  return (j.results||[]).find(pg=>ptxt((pg.properties||{})["Statut"])!=="Validé")||null; }
+async function mntPull(pageId){ let all=[],cursor=null; do{ const j=await notion("GET","blocks/"+pageId+"/children?page_size=100"+(cursor?"&start_cursor="+cursor:"")); all=all.concat(j.results||[]); cursor=j.has_more?j.next_cursor:null; }while(cursor&&all.length<600);
+  const out={data:null,dataBlk:"",photos:[]}; const txt=a=>(a||[]).map(t=>t.plain_text||"").join("");
+  for(const b of all){ if(b.type!=="code") continue; const cap=txt(b.code.caption);
+    if(cap==="CNX_DATA"){ try{ out.data=JSON.parse(txt(b.code.rich_text)); out.dataBlk=b.id; }catch(e){} }
+    else if(cap.startsWith("CNX_PHOTO|")){ try{ const meta=JSON.parse(cap.slice(10)); out.photos.push(Object.assign(meta,{data:txt(b.code.rich_text),blk:b.id})); }catch(e){} } }
+  return out; }
+function mntMergePhotos(m,remote){ remote.forEach(r=>{ const l=m.photos.find(p=>p.id===r.id); if(l){ l.blk=r.blk; if(!l.data) l.data=r.data; if(l.by!==mntMe()){ l.cat=r.cat; l.cap=r.cap; } } else if(!m.del.includes(r.blk)) m.photos.push(r); }); }
+function mntProps(m,st){ const P={"Rapport":{title:[{text:{content:mntTitle(m).slice(0,190)}}]},"Date":{date:{start:m.date}},"Type":{select:{name:m.type||"Maintenance Préventive"}},
+    "Technicien":rt(mntTechs(m)),"N° intervention":rt(m.num),"Curative à prévoir":{checkbox:m.cura==="OUI"},
+    "Nature à prévoir":rt(m.cura==="OUI"?m.nat:""),"Conclusion":rt(m.concl),"Signé par le client":{checkbox:!!m.sig.cli&&!m.sig.abs}};
+  if(m.niveau) P["Niveau"]={select:{name:m.niveau}}; if(m.cen&&m.cen.id) P["🌞 Centrale solaire"]={relation:[{id:m.cen.id}]}; if(m.contrat) P["🔧 Contrat maintenance"]={relation:[{id:m.contrat}]};
+  if(m.t1) P["Durée (min)"]={number:Math.max(1,Math.round((m.t1-m.t0)/60000))}; if(st) P["Statut"]={select:{name:st}}; return P; }
+function mntData(m){ const c=JSON.parse(JSON.stringify(m)); c.photos=[]; delete c.adm; return JSON.stringify(c); }
+const mntCode=(cap,text)=>({type:"code",code:{language:"plain text",caption:[{type:"text",text:{content:cap.slice(0,1900)}}],rich_text:rtChunks(text)}});
+async function mntEnsurePage(m){ if(m.page) return m.page; const ex=await mntFindPage(m).catch(()=>null); if(ex){ m.page=ex.id; return m.page; }
+  const props=mntProps(m,MNT_ST_DRAFT); let pg; try{ pg=await notion("POST","pages",{parent:{database_id:RAPPORT_DB},icon:{type:"emoji",emoji:"🛠"},properties:props}); }
+  catch(e){ delete props["Statut"]; pg=await notion("POST","pages",{parent:{database_id:RAPPORT_DB},icon:{type:"emoji",emoji:"🛠"},properties:props}); }
+  m.page=pg.id; mntSave(); return m.page; }
+async function mntDelBlk(id){ try{ await notion("DELETE","blocks/"+id); }catch(e){ try{ await notion("PATCH","blocks/"+id,{archived:true}); }catch(e2){} } }
+/* envoie le brouillon (données + photos pas encore envoyées) ; st = nouveau statut éventuel */
+async function mntPush(m,st,quiet){ if(notionReady()) throw {message:"Clé Notion non enregistrée sur cet appareil (Réglages)."};
+  if(!m.cen||!m.cen.id) throw {message:"choisissez d'abord la centrale"}; if(st) m.status=st;
+  await mntEnsurePage(m); let sent=0;
+  if(m.role==="main"||m.adm){ const blk=mntCode("CNX_DATA",mntData(m)); if(JSON.stringify(blk).length>185000) throw {message:"rapport trop volumineux (signatures)"};
+    let ok=false; if(m.dataBlk){ try{ await notion("PATCH","blocks/"+m.dataBlk,{code:blk.code}); ok=true; }catch(e){} }
+    if(!ok){ const j=await notion("PATCH","blocks/"+m.page+"/children",{children:[blk]}); m.dataBlk=((j.results||[])[0]||{}).id||""; } }
+  for(const id of m.del.splice(0)) await mntDelBlk(id);
+  for(const p of m.photos){ if(!p.data) continue; const meta=JSON.stringify({id:p.id,cat:p.cat,cap:p.cap||"",by:p.by,at:p.at});
+    if(p.blk){ if(p.metaSent!==meta){ try{ await notion("PATCH","blocks/"+p.blk,{code:{caption:[{type:"text",text:{content:"CNX_PHOTO|"+meta}}]}}); p.metaSent=meta; }catch(e){} } continue; }
+    const j=await notion("PATCH","blocks/"+m.page+"/children",{children:[mntCode("CNX_PHOTO|"+meta,p.data)]}); p.blk=((j.results||[])[0]||{}).id||""; p.metaSent=meta; sent++; mntSave(); }
+  if(m.role==="main"||m.adm){ const props=mntProps(m,st); try{ await notion("PATCH","pages/"+m.page,{properties:props}); }catch(e){ if(!st) { delete props["Statut"]; await notion("PATCH","pages/"+m.page,{properties:props}); } else throw e; } }
+  if(st) m.status=st; mntSave(); return sent; }
+
+/* ---------- ouverture depuis le planning ---------- */
+async function mntFromEvent(e){ if(MN.busy) return; MN.sec=null; const loc=mntGet(e.id);
+  if(loc){ MN.cur=mntFix(loc); mntShow(); mntSyncIn(true); return; }
+  MN.busy=true; toast("Préparation du rapport…");
+  try{ const m=mntBlank({id:e.id,ev:e.id,evTitle:e.title,date:String(e.start||"").slice(0,10)||ymd(new Date()),type:/^3/.test(e.type||"")?"Dépannage / Urgence":"Maintenance Préventive",techs:e.tech||[],contrat:e.contrat||""});
+    const nv=(e.title+" "+(e.notes||"")).match(/\b(?:N|niv(?:eau)?\.?\s*)([123])\b/i); if(nv&&m.type==="Maintenance Préventive") m.niveau=MNT_NIV[+nv[1]-1];
+    if(!notionReady()){
+      let cid=e.cen||"";
+      if(!cid&&e.client){ try{ const cl=await notion("GET","pages/"+e.client); const ids=prel((cl.properties||{})["🌞 Centrales Solaires"]);
+        if(ids.length===1) cid=ids[0]; else if(ids.length>1){ const opts=[]; for(const id of ids.slice(0,6)){ try{ const ce=await mntCenInfo(id); opts.push([id,ce.name]); }catch(x){} } cid=opts.length?await choiceBox("Ce client a plusieurs centrales. Laquelle ?",opts):""; } }catch(x){} }
+      if(!cid){ const pg=await cpvPick(cpvKw(e.title),"Quelle centrale ?","Choisissez la centrale de cette intervention : le rapport y sera rattaché (et sa configuration reprise)."); if(pg) cid=pg.id; }
+      if(cid){ try{ m.cen=await mntCenInfo(cid); }catch(x){ m.cen={id:cid,name:stripEmoji(e.title)}; } }
+      const ex=m.cen?await mntFindPage(m).catch(()=>null):null;
+      if(ex){ const r=await mntPull(ex.id).catch(()=>null); const by=r&&r.data?r.data.by:"";
+        const ch=by&&by===mntMe()?"main":await choiceBox(`Un rapport existe déjà pour cette intervention${by?" (rempli par "+by+")":""}. Que voulez-vous faire ?`,[["photo","Ajouter mes photos"],["main","Ouvrir le rapport"]]); if(!ch){ MN.busy=false; return; }
+        if(r&&r.data&&ch==="main"){ Object.assign(m,r.data,{photos:[],adm:false}); m.dataBlk=r.dataBlk; }
+        m.page=ex.id; m.status=ptxt((ex.properties||{})["Statut"]); m.role=ch; if(r) mntMergePhotos(m,r.photos); }
+      else if((e.tech||[]).length>1){ const ch=await choiceBox("Vous êtes plusieurs sur cette intervention. Qui remplit le rapport ?",[["main","Je remplis le rapport"],["photo","J'ajoute seulement mes photos"]]); if(!ch){ MN.busy=false; return; } m.role=ch; }
+      if(m.role==="main"&&!m.cfg.ok) await mntPrefill(m).catch(()=>false); }
+    else if((e.tech||[]).length>1){ const ch=await choiceBox("Vous êtes plusieurs sur cette intervention. Qui remplit le rapport ?",[["main","Je remplis le rapport"],["photo","J'ajoute seulement mes photos"]]); if(!ch){ MN.busy=false; return; } m.role=ch; }
+    MN.cur=mntFix(m); mntSave(); mntShow(); }
+  catch(x){ toast("Ouverture impossible : "+((x&&x.message)||"erreur")); }
+  MN.busy=false; }
+function mntShow(){ if(tab!=="mnt_rap") switchTab("mnt_rap"); else renderList(); scrollTo(0,0); }
+async function mntSyncIn(quiet){ const m=MN.cur; if(!m||!m.page||notionReady()) return;
+  try{ const r=await mntPull(m.page); if(MN.cur!==m) return; let ch=false;
+    if(r.data&&m.role==="main"&&(r.data.updatedAt||0)>(m.updatedAt||0)){ const keep={photos:m.photos,adm:m.adm,page:m.page,del:m.del}; Object.assign(m,r.data,keep); m.dataBlk=r.dataBlk; ch=true; }
+    const n0=m.photos.length; mntMergePhotos(m,r.photos); if(m.photos.length!==n0) ch=true;
+    if(ch){ mntFix(m); mntSave(); const y=scrollY; renderList(); scrollTo(0,y); if(!quiet) toast("Rapport mis à jour depuis Notion."); } }
+  catch(e){ if(!quiet) toast("Lecture Notion impossible : "+((e&&e.message)||"erreur")); } }
+
+/* ---------- photos ---------- */
+function mntPickPhotos(cat){ const fi=document.createElement("input"); fi.type="file"; fi.accept="image/*"; fi.multiple=true; fi.style.display="none"; document.body.appendChild(fi);
+  fi.onchange=async()=>{ const files=[...(fi.files||[])]; fi.remove(); const m=MN.cur; if(!files.length||!m) return; if(files.length>1) toast(files.length+" photos en cours d'ajout…");
+    for(const file of files){ try{ const data=await mntShrink(file); m.photos.push({id:uid(),cat,cap:MNT_CAP[cat]||"",by:mntMe(),at:new Date().toISOString(),data,blk:""}); }catch(e){ toast("Photo illisible, réessayez."); } }
+    mntSave(); const y=scrollY; renderList(); scrollTo(0,y); }; fi.click(); }
+function mntShrink(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onerror=rej; fr.onload=()=>{ const im=new Image(); im.onerror=rej; im.onload=()=>{ let max=1100,q=0.62,out="";
+  for(let k=0;k<7;k++){ const sc=Math.min(1,max/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*sc); c.height=Math.round(im.height*sc);
+    const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); out=c.toDataURL("image/jpeg",q); if(out.length<150000) break; max=Math.round(max*0.82); q=Math.max(0.45,q-0.05); }
+  res(out); }; im.src=fr.result; }; fr.readAsDataURL(file); }); }
+
+/* ---------- écran du rapport ---------- */
+let MN_CSS=false;
+function mntCss(){ if(MN_CSS) return; MN_CSS=true; const s=document.createElement("style"); s.textContent=`
+.mq-b{display:grid;gap:6px}.mq-b button{min-height:40px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:0 4px}
+.frq.ok .mq-b button.on{background:var(--ok);border-color:var(--ok);color:#fff}.frq.co .mq-b button.on{background:var(--or);border-color:var(--or);color:#fff}
+.frq.miss{border-style:dashed;border-color:var(--or)}.mn-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;margin:0 0 6px}
+.mn-in label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--muted)}.mn-in label.miss>span{color:var(--or-ink)}
+.mn-in input,.mn-in select,.mn-ta{min-height:40px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:15px;padding:0 10px;box-sizing:border-box;width:100%}
+.mn-ta{min-height:70px;padding:8px 10px;font-size:14px}.mn-in label.miss input,.mn-in label.miss select{border-color:var(--or);border-style:dashed}
+.mn-eq{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px}.mn-eq h3{margin:0 0 8px;font-size:15px;font-family:var(--f-title)}
+.mn-sub{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px}
+.mn-step{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.mn-step:last-child{border:0}
+.mn-step b{font-size:14px}.mn-step div{display:flex;align-items:center;gap:8px}.mn-step button{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;font-weight:700;color:var(--fg)}
+.mn-step output{min-width:26px;text-align:center;font-size:17px;font-weight:800}
+.mn-bar{position:sticky;top:0;z-index:6;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 12px;margin:0 0 12px;border-radius:12px;background:var(--or-soft);color:var(--or-ink);font-size:13px;font-weight:700}
+.mn-bar.ok{background:var(--ok-soft);color:var(--ok)}.mn-bar button{border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.mn-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}.mn-pc{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);position:relative}
+.mn-pc img{width:100%;height:100px;object-fit:cover;display:block}.mn-pc div{padding:6px;display:flex;flex-direction:column;gap:4px}
+.mn-pc select,.mn-pc input{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:var(--card);color:var(--fg)}
+.mn-pc small{color:var(--muted);font-size:11px}.mn-pc .x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff}
+.mn-cat{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.mn-cat .chip.miss{background:var(--or-soft);color:var(--or-ink)}
+.mn-add{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.mn-sig img{display:block;max-width:100%;height:120px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.mnx .btn svg{width:18px;height:18px;flex:none}.mnx .pvx-dock{display:flex;gap:6px}.mnx .pvx-dock .btn{flex:1 1 0;min-width:0;padding:0 8px;justify-content:center}
+.mn-f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--muted)}.mn-f label{font-size:12.5px;font-weight:700;color:var(--muted)}.mn-f.miss>label{color:var(--or-ink)}
+.mn-f input,.mn-f select{min-height:42px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:15px;padding:0 10px;box-sizing:border-box;width:100%}
+.mn-f.miss input,.mn-f.miss select,.mn-in.miss{border-color:var(--or)}.mn-f.miss input,.mn-f.miss select{border-style:dashed}.mn-in.miss{border:1.5px dashed var(--or);border-radius:10px;padding:6px}
+.mn-coma{align-self:flex-start;border:0;background:transparent;color:var(--or-ink);font:inherit;font-size:12.5px;font-weight:700;padding:6px 0 0;cursor:pointer}
+.mn-com-in{width:100%;box-sizing:border-box;margin-top:6px;min-height:38px;border-radius:9px;border:1.5px solid var(--or);background:var(--or-soft);color:var(--fg);font:inherit;font-size:13.5px;padding:0 10px}
+.mn-hint{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.mn-rows{display:flex;flex-direction:column;gap:8px}.mn-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:58px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+.mn-dot{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;background:#C2580A}.mn-dot.ok{background:var(--ok)}
+.mn-rt{flex:1;display:flex;flex-direction:column;gap:2px}.mn-rt b{font-size:15px}.mn-rt span{font-size:12.5px;color:var(--muted)}
+.mn-new{border:1.5px solid var(--or);background:var(--or-soft);border-radius:12px;padding:12px;margin:0 0 12px}.mn-newi{background:var(--card);border-radius:10px;padding:10px;margin-top:8px}
+.mn-pc textarea{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:4px 6px;background:var(--card);color:var(--fg);resize:vertical}
+.mn-log{font-size:12.5px;color:var(--muted);margin:4px 0}.mn-com{padding:10px 12px;border-radius:10px;background:var(--or-soft);color:var(--or-ink);font-size:13px;margin:0 0 12px}`; document.head.appendChild(s); }
+/* ---------- champs : questions, saisies, commentaires ---------- */
+function mntCom(m,path){ if(m.role==="photo") return ""; const c=(m.com||{})[path];
+  return c===undefined?`<button type="button" class="mn-coma" data-mcomadd="${path}">+ Commentaire</button>`
+    :`<input class="mn-com-in" data-mcom="${path}" value="${esc(c)}" placeholder="Commentaire (ex. : affichage qui bloque)" aria-label="Commentaire">`; }
+function mntQ(m,path,lbl,list,miss){ const v=mntGetP(m,path)||"", k=path.split(".").pop(), o=MNT_L[list];
+  return `<div class="frq ${v?(mntBad(k,v)?"co":"ok"):""} ${miss&&!v?"miss":""}" id="q_${path.replace(/\./g,"_")}"><div class="frq-t">${esc(lbl)}</div><div class="mq-b" role="group" aria-label="${esc(lbl)}" style="grid-template-columns:repeat(${o.length},1fr)">${o.map(x=>`<button type="button" data-mq="${path}" data-v="${esc(x)}" class="${v===x?"on":""}" aria-pressed="${v===x}">${esc(x)}</button>`).join("")}</div>${mntCom(m,path)}</div>`; }
+function mntIn(m,path,lbl,req,unit,num,miss){ const v=mntGetP(m,path)??""; const bad=req&&miss&&!(num?mntNum(v):String(v).trim()); const id="i_"+path.replace(/\./g,"_");
+  return `<div class="mn-f ${bad?"miss":""}" id="q_${path.replace(/\./g,"_")}"><label for="${id}">${esc(lbl)}${unit?" ("+esc(unit)+")":""}${req?" *":""}</label><input id="${id}" data-mi="${path}" value="${esc(v)}" ${num?'inputmode="decimal"':""} autocomplete="off">${mntCom(m,path)}</div>`; }
+function mntSel(m,path,lbl,opts,miss){ const v=mntGetP(m,path)||""; const isNew=!!mntGetP(m,path+"New"); const list=opts.slice(); if(v&&v!=="Autre"&&!list.includes(v)) list.push(v); const id="i_"+path.replace(/\./g,"_");
+  return `<div class="mn-f ${miss&&!v?"miss":""}" id="q_${path.replace(/\./g,"_")}"><label for="${id}">${esc(lbl)} *</label><select id="${id}" data-msel="${path}"><option value="">Choisir…</option>${list.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}<option value="Autre" ${v==="Autre"?"selected":""}>Autre (saisir)</option></select>
+    ${v==="Autre"?`<input data-mautre="${path}" placeholder="Saisir puis valider" aria-label="${esc(lbl)} : saisie libre" style="margin-top:6px"><span class="mn-hint">Nouveau : ajouté à la liste pour les prochaines fois (à vérifier par le responsable).</span>`:isNew?`<span class="mn-hint">Nouveau dans la liste : à vérifier par le responsable.</span>`:""}${mntCom(m,path)}</div>`; }
+function mntOndHTML(m,o,i,miss){ const base="ond."+i, K=mntKnown(); const br=o.marque&&o.marque!=="Autre"?o.marque:"";
+  const brands=MNT_BRANDS.concat(K.brands.filter(b=>!MNT_BRANDS.includes(b))), types=mntTypes(br);
+  const L=mntVoc(o), pre=mntPreset(o), n=L.n, per=L.per;
+  return `<div class="mn-sub">Identification</div><div class="mn-in">${mntSel(m,base+".marque","Marque",brands,miss)}${mntSel(m,base+".type","Type",types,miss)}${mntIn(m,base+".serie","N° de série",true,"",0,miss)}</div>
+    <div class="mn-sub">Mesures</div><div class="mn-in">${mntIn(m,base+".prod","Production",true,"kWh",1,miss)}</div>
+    <div class="mn-step"><b>${pre?"Gros onduleur":"Configuration standard"} : ${n} MPPT × ${per} entrées</b><div><button type="button" data-mst="${base}.nmppt" data-d="-1" data-def="${n}" aria-label="Moins de MPPT">−</button><output>${n}</output><button type="button" data-mst="${base}.nmppt" data-d="1" data-def="${n}" aria-label="Plus de MPPT">+</button></div></div>
+    <p class="mn-hint" style="margin:4px 0 6px">Remplir les chaînes branchées (au moins une tension Voc).</p>
+    <div class="mn-in ${miss&&!L.keys.some(([k])=>mntNum(o[k]))?"miss":""}" id="q_${base.replace(/\./g,"_")}_voc">${L.keys.map(([k,l])=>mntIn(m,base+"."+k,l+" (Voc, V)",false,"",1,false)).join("")}</div>
+    <div class="mn-sub">Contrôles</div><div class="frq-l">${MNT_EQ.ond.ctl.map(([k,l,li])=>mntQ(m,base+"."+k,l,li,miss)).join("")}</div>`; }
+function mntEqHTML(m,E,o,base,miss){ return `<div class="mn-sub">Identification</div><div class="mn-in">${E.id.map(([k,l,r])=>mntIn(m,base+"."+k,l,r,"",0,miss)).join("")}</div>
+  <div class="mn-sub">Mesures</div><div class="mn-in">${E.mes.map(([k,l,u,r])=>mntIn(m,base+"."+k,l,r,u,1,miss)).join("")}</div>
+  <div class="mn-sub">Contrôles</div><div class="frq-l">${E.ctl.map(([k,l,li])=>mntQ(m,base+"."+k,l,li,miss)).join("")}</div>`; }
+
+/* ---------- les parties du rapport, dans l'ordre des rapports Synchroteam ---------- */
+function mntSections(m){ const c=m.cfg, S=[], sh=!!m.tried; const add=(id,t,sub,body)=>S.push({id,t,sub,body});
+  add("int","Intervention","",()=>`<div class="mn-in">
+      <div class="mn-f"><label for="i_type">Type d'intervention *</label><select id="i_type" data-mi="type">${MNT_TYPES.map(t=>`<option ${m.type===t?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+      ${/préventive/i.test(m.type)?`<div class="mn-f"><label for="i_niv">Niveau</label><select id="i_niv" data-mi="niveau"><option value="">—</option>${MNT_NIV.map(t=>`<option value="${esc(t)}" ${m.niveau===t?"selected":""}>${esc(t.replace("Maintenance préventive ",""))}</option>`).join("")}</select></div>`:""}
+      <div class="mn-f"><label for="i_num">N° intervention</label><input id="i_num" data-mi="num" value="${esc(m.num)}"></div><div class="mn-f"><label for="i_date">Date</label><input id="i_date" type="date" data-mi="date" value="${esc(m.date)}"></div></div>
+      <div class="mn-step"><b>Centrale</b><div><span style="font-size:13.5px">${esc((m.cen&&m.cen.name)||"Non choisie")}</span><button type="button" class="btn btn-ghost btn-sm" id="mnCen" style="width:auto;font-size:13px;padding:0 10px">${m.cen?"Changer":"Choisir"}</button></div></div>
+      ${m.cen&&(m.cen.client||m.cen.commune)?`<p class="hint" style="margin:4px 0 0">${esc([m.cen.client,m.cen.commune,m.cen.ile,m.cen.wc?(m.cen.wc/1000).toLocaleString("fr-FR")+" kWc":""].filter(Boolean).join(" · "))}</p>`:""}
+      <p class="hint" style="margin:6px 0 0">Technicien : <b>${esc(m.tech||"—")}</b>${(m.techs||[]).length?` · Équipe : ${esc(m.techs.join(", "))}`:""}</p>`);
+  const cfgRow=(k,l)=>`<div class="mn-step"><b>${esc(l)}</b><div><button type="button" data-mcf="${k}" data-d="-1" aria-label="Moins">−</button><output>${k.startsWith("bat")?(+c.bat[+k.slice(3)]||0):(+c[k]||0)}</output><button type="button" data-mcf="${k}" data-d="1" aria-label="Plus">+</button></div></div>`;
+  add("cfg","Configuration de la centrale","Le rapport se construit à partir de ces réponses.",()=>`${m.cfgFrom?`<div class="fr-from">${BI.sun}<span>Prérempli depuis <b>${esc(m.cfgFrom)}</b> : vérifiez sur place et corrigez si besoin.</span></div>`:""}
+    <div class="fr-cfg"><div class="fr-cfg-r ${c.res?"":"miss"}"><span>Réseau</span><div class="fr-cfg-b">${[["mono","MONOPHASÉ"],["tri","TRIPHASÉ"]].map(([v,t])=>`<button type="button" data-mres="${v}" class="${c.res===v?"on":""}" aria-pressed="${c.res===v}">${t}</button>`).join("")}</div></div></div>
+    <div style="margin-top:8px">${cfgRow("ond","Onduleurs")}${cfgRow("mp","Modules de puissance (batterie)")}${Array.from({length:c.mp},(_,i)=>cfgRow("bat"+i,`Batteries du module ${i+1}`)).join("")}</div>
+    ${c.ok?`<div class="fr-from">${BI.ok}<span>Configuration confirmée. Vous pouvez encore la modifier.</span></div>`:`<button type="button" class="btn btn-or" id="mnCfgOk" style="margin-top:12px;width:100%" ${c.res?"":"disabled"}>${BI.ok}<span>Confirmer la configuration</span></button>
+    <p class="fr-hint">${BI.warn}<span>Obligatoire : les champs à remplir dépendent du réseau et du nombre d'appareils.</span></p>`}`);
+  if(c.ok&&c.res){ const base=id=>{ const [,t,it]=MNT_SECS.find(x=>x[0]===id); add(id,t,`${it.length} points obligatoires`,()=>`<div class="frq-l">${it.map(([k,l,li])=>mntQ(m,"v."+k,l,li,sh)).join("")}</div>`); };
+    ["modules","chassis","cablerie"].forEach(base);
+    for(let i=0;i<c.ond;i++) add("ond"+i,c.ond>1?"Onduleur "+(i+1):"Onduleur",[m.ond[i].marque,m.ond[i].type].filter(x=>x&&x!=="Autre").join(" ")||"Marque, type, mesures et contrôles",()=>mntOndHTML(m,m.ond[i],i,sh));
+    for(let i=0;i<c.mp;i++){ add("mp"+i,"Module de puissance "+(i+1),"",()=>mntEqHTML(m,MNT_EQ.mp,m.mp[i],"mp."+i,sh));
+      for(let j=0;j<(+c.bat[i]||0);j++) add("bat"+i+"_"+j,`Batterie ${i+1}${j+1}`,"",()=>mntEqHTML(m,MNT_EQ.bat,m.bat[i][j],"bat."+i+"."+j,sh)); }
+    base("cofdc");
+    { const [,t,it]=MNT_SECS.find(x=>x[0]==="cofac"); add("cofac",t,c.res==="tri"?"Avec les tensions relevées : les 10 en triphasé":"Avec les tensions relevées : PH1/N, N/T et PH1/T (monophasé)",
+      ()=>`<div class="frq-l">${it.map(([k,l,li])=>mntQ(m,"v."+k,l,li,sh)).join("")}</div><div class="mn-sub">Tensions relevées</div><div class="mn-in">${mntTens(m).map(([k,l])=>mntIn(m,"v."+k,l,true,"V",1,sh)).join("")}</div>`); }
+    add("edt","Mesures EDT","Obligatoire, sauf compteur inaccessible (motif obligatoire).",()=>`${m.edt.nr?"":`<div class="mn-in">${mntIn(m,"v.edt_conso","Compteur consommation 1.8.0",true,"kWh",1,sh)}${mntIn(m,"v.edt_revente","Compteur revente surplus 2.8.0",true,"kWh",1,sh)}</div>`}
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="mnNr" ${m.edt.nr?"checked":""}> Compteur non relevable</label>
+      ${m.edt.nr?`<div class="mn-in"><div class="mn-f ${sh&&!String(m.edt.motif||"").trim()?"miss":""}" style="grid-column:1/-1"><label for="i_motif">Motif *</label><input id="i_motif" data-mi="edt.motif" value="${esc(m.edt.motif||"")}" placeholder="Ex. : compteur dans un local fermé"></div></div>`:""}`);
+    add("fin","Maintenance curative et conclusion","",()=>`${mntQ(m,"cura","Maintenance curative nécessaire","ouinon",sh)}
+      ${m.cura==="OUI"?`<label class="f full" style="margin-top:8px">Nature de l'intervention à prévoir *<textarea class="mn-ta" data-mi="nat" rows="3">${esc(m.nat||"")}</textarea></label>`:""}
+      <div class="mn-sub">Conclusion *</div><div class="mn-add" style="grid-template-columns:1fr">${MNT_CONCL.map((t,i)=>`<button type="button" class="btn btn-ghost btn-sm" data-mcc="${i}" style="text-align:left;justify-content:flex-start;white-space:normal;height:auto;padding:8px 10px">${esc(t)}</button>`).join("")}</div>
+      <textarea class="mn-ta" data-mi="concl" rows="3" style="margin-top:8px" placeholder="Synthèse remise au client" aria-label="Conclusion">${esc(m.concl||"")}</textarea>`);
+    const sigBox=(k,l)=>m.sig[k]?`<div class="mn-sig"><div class="mn-sub">${esc(l)}</div><img src="${m.sig[k]}" alt="${esc(l)}"><button type="button" class="btn btn-ghost btn-sm" data-msigclr="${k}" style="margin-top:6px">Refaire la signature</button></div>`
+      :`<div class="mn-sig"><div class="mn-sub">${esc(l)}</div><canvas class="sig" data-msig="${k}" style="height:140px;width:100%"></canvas><p class="hint" style="margin:4px 0 0">Signer avec le doigt.</p></div>`;
+    add("sig","Signatures","Technicien obligatoire. Client : signature, ou motif d'absence écrit.",()=>`${sigBox("tech","Technicien — "+(m.tech||""))}${m.sig.abs?"":sigBox("cli","Client")}
+      <div class="mn-in" style="margin-top:8px">${m.sig.abs?"":`<div class="mn-f"><label for="i_cn">Nom du client</label><input id="i_cn" data-mi="sig.cliNom" value="${esc(m.sig.cliNom||"")}"></div>`}
+      <div class="mn-f ${sh&&!m.sig.cli&&!String(m.sig.abs||"").trim()?"miss":""}" style="grid-column:1/-1"><label for="i_abs">Client absent : motif</label><input id="i_abs" data-mi="sig.abs" value="${esc(m.sig.abs||"")}" placeholder="Laisser vide si le client a signé"></div></div>`); }
+  add("ph","Photos",`${m.photos.length} photo(s) · Avant nettoyage, Après nettoyage et Coffret / électrique obligatoires`,()=>mntPhHTML(m));
+  return S; }
+function mntPhHTML(m){ const cats=MNT_PH.map(([k,l])=>{ const nn=m.photos.filter(p=>p.cat===k).length, rq=MNT_PH_REQ.includes(k); return `<span class="chip ${nn?"done":rq?"miss":""}">${esc(l)} : ${nn}${rq&&!nn?" (obligatoire)":""}</span>`; }).join("");
+  const can=p=>p.by===mntMe()||m.adm;
+  return `<div class="mn-cat">${cats}</div><div class="mn-add">${MNT_PH.map(([k,l])=>`<button type="button" class="btn btn-ghost btn-sm" data-mph="${k}">${BI.plus}<span>${esc(l)}</span></button>`).join("")}</div>
+    <p class="mn-hint">Chaque bouton ouvre la galerie : on peut cocher plusieurs photos d'un coup.</p>
+    <div class="mn-ph">${mntPhSorted(m).map(p=>{ const i=m.photos.indexOf(p); return `<div class="mn-pc">${p.data?`<img src="${p.data}" alt="Photo ${i+1}" data-mview="${i}">`:`<div style="height:100px;display:grid;place-items:center;color:var(--muted);font-size:12px">Dans Notion</div>`}
+      ${can(p)?`<button type="button" class="x" data-mphdel="${i}" aria-label="Retirer la photo">✕</button>`:""}
+      <div><select data-mphcat="${i}" aria-label="Catégorie de la photo" ${can(p)?"":"disabled"}>${MNT_PH.map(([k,l])=>`<option value="${k}" ${p.cat===k?"selected":""}>${esc(l)}</option>`).join("")}</select>
+      <textarea data-mphcap="${i}" rows="2" aria-label="Légende" ${can(p)?"":"disabled"}>${esc(p.cap!=null?p.cap:MNT_CAP[p.cat]||"")}</textarea><small>${esc(p.by||"")}${p.blk?" · envoyée":" · sur le téléphone"}</small></div></div>`; }).join("")}</div>`; }
+function mntSecMiss(m){ const by={}; mntMissing(m).forEach(x=>{ by[x.a]=(by[x.a]||0)+1; }); return by; }
+function mntNewCard(m){ const items=[]; m.ond.slice(0,m.cfg.ond).forEach((o,i)=>["marque","type"].forEach(f=>{ if(o[f+"New"]) items.push({i,f,v:o[f],sug:mntSuggest(f==="marque"?MNT_BRANDS.concat(mntKnown().brands):mntTypes(o.marque).concat(mntKnown().all),o[f])}); }));
+  if(!items.length) return "";
+  return `<div class="mn-new"><div class="mn-sub" style="margin-top:0;color:var(--or-ink)">Nouveau dans les listes — à vérifier</div><p class="mn-hint" style="margin:0 0 8px">Saisi par le technicien avec « Autre ». Gardez, corrigez ou supprimez.</p>
+    ${items.map(x=>`<div class="mn-newi"><div><span class="mn-hint">${x.f==="marque"?"Marque":"Type"} d'onduleur ${x.i+1} : </span><b>${esc(x.v)}</b>${x.sug?`<span class="mn-hint"> · ressemble à « ${esc(x.sug)} »</span>`:""}</div>
+      ${x.sug?`<button type="button" class="btn btn-or btn-sm" data-mnew="${x.i}|${x.f}|sug|${esc(x.sug)}" style="width:100%;margin:6px 0">Doublon : remplacer par « ${esc(x.sug)} »</button>`:""}
+      <div class="mn-add" style="grid-template-columns:repeat(3,1fr)"><button type="button" class="btn btn-ghost btn-sm" data-mnew="${x.i}|${x.f}|keep">Garder</button><button type="button" class="btn btn-ghost btn-sm" data-mnew="${x.i}|${x.f}|edit">Corriger</button><button type="button" class="btn btn-ghost btn-sm" data-mnew="${x.i}|${x.f}|del">Supprimer</button></div></div>`).join("")}</div>`; }
+function renderMnt(){ mntCss(); const m=mntFix(MN.cur), c=m.cfg; if(!MN.known) mntLoadKnown();
+  const miss=mntMissing(m), mb=mntSecMiss(m), S=mntSections(m);
+  const ro=m.status==="À valider"&&!m.adm, photoOnly=m.role==="photo"&&!m.adm;
+  const cur=S.find(s=>s.id===MN.sec); if(MN.sec&&!cur) MN.sec=null;
+  const head=`<div class="crumb"><button id="mnBack">${ICO.chev}<span>${MN.sec?"Toutes les parties":"Rapports"}</span></button><span class="sec">${ICO.maintenance||""}Maintenance</span></div>
+    <div class="pvx-head"><h1>${cur?esc(cur.t):m.adm?"Contrôle du rapport":photoOnly?"Mes photos d'intervention":"Rapport d'intervention"}</h1><p>${BI.sun}<b>${esc((m.cen&&m.cen.name)||stripEmoji(m.evTitle)||"Centrale à choisir")}</b><em>${esc([frDate(m.date),m.status].filter(Boolean).join(" · "))}</em></p></div>
+    ${m.com_v&&m.status==="En correction"?`<div class="mn-com">À corriger : ${esc(m.com_v)}</div>`:""}`;
+  if(photoOnly||ro){ $("#app").innerHTML=`<div class="wrap pved pvx mnx">${head}${!m.cen?`<div class="mn-step"><b>Centrale</b><div><span>Non choisie</span><button type="button" class="btn btn-ghost btn-sm" id="mnCen" style="width:auto;font-size:13px;padding:0 10px">Choisir</button></div></div>`:""}
+      ${ro?`<div class="mn-com">Rapport envoyé : il attend la validation du responsable maintenance. Vous pouvez encore ajouter des photos.</div>`:`<p class="hint">Vos photos sont ajoutées au rapport rempli par votre collègue (même intervention). Elles partent dans Notion quand vous touchez « Envoyer mes photos ».</p>`}
+      ${mntPhHTML(m)}<div class="pvx-dock">${ro?`<button class="btn btn-ghost" id="mnPrev">${BI.eye}<span>Aperçu PDF</span></button>`:`<button class="btn btn-ghost" id="mnSync">Actualiser</button>`}<button class="btn btn-or" id="mnPush">${BI.ok}<span>Envoyer mes photos</span></button></div></div>`; mntBind(); return; }
+  const dock=m.adm?`<button class="btn btn-ghost" id="mnPrev">${BI.eye}<span>PDF</span></button><button class="btn btn-ghost" id="mnKo">Renvoyer</button><button class="btn btn-or" id="mnVal">${BI.ok}<span>Valider et signer</span></button>`
+    :`<button class="btn btn-ghost" id="mnPrev" aria-label="Aperçu PDF">${BI.eye}<span>PDF</span></button><button class="btn btn-ghost" id="mnPush"><span>Enregistrer</span></button><button class="btn btn-or" id="mnDone">${BI.ok}<span>Terminer</span></button>`;
+  let body;
+  if(cur){ const ix=S.indexOf(cur), nx=S[ix+1];
+    body=`${cur.sub?`<p class="hint" style="margin:0 0 10px">${esc(cur.sub)}</p>`:""}<section class="pvx-sec" id="s_${cur.id}">${cur.body()}</section>
+      <button type="button" class="btn btn-or" id="mnNext" style="width:100%;margin-top:12px" data-next="${nx?nx.id:""}">${nx?"Suivant : "+esc(nx.t):"Retour au rapport"}</button>`; }
+  else body=`${m.adm?mntNewCard(m):""}<div class="mn-bar ${miss.length?"":"ok"}" id="mnBar"><span>${miss.length?`Il manque ${miss.length} champ(s) obligatoire(s)`:"Tous les champs obligatoires sont remplis"}</span>${miss.length?`<button type="button" id="mnMiss">Voir la liste</button>`:""}</div>
+    <div class="mn-rows">${S.map(s=>{ const n=mb[s.id]||0; return `<button type="button" class="mn-row" data-msec="${s.id}"><span class="mn-dot ${n?"":"ok"}">${n?n:"✓"}</span><span class="mn-rt"><b>${esc(s.t)}</b><span>${esc(n?n+" champ(s) à remplir":(s.sub||"Complet"))}</span></span><span aria-hidden="true">›</span></button>`; }).join("")}</div>
+    ${m.adm&&m.log.length?`<section class="pvx-sec"><div class="mn-sub" style="margin-top:0">Vos corrections (notées dans Notion, pas dans le PDF client)</div>${m.log.slice(-40).map(x=>`<div class="mn-log">${esc(x.l)} : <s>${esc(x.o||"vide")}</s> → <b>${esc(x.n||"vide")}</b></div>`).join("")}</section>`:""}
+    ${m.adm?"":`<button class="pvx-drop" id="mnDel">${BI.trash}<span>Effacer le brouillon de ce téléphone</span></button>`}`;
+  $("#app").innerHTML=`<div class="wrap pved pvx mnx">${head}${body}<div class="pvx-dock">${dock}</div></div>`;
+  mntBind(); }
+function mntBar(){ const m=MN.cur; const el=$("#mnBar"); if(!m||!el) return; const miss=mntMissing(m); el.className="mn-bar "+(miss.length?"":"ok");
+  el.querySelector("span").textContent=miss.length?`Il manque ${miss.length} champ(s) obligatoire(s)`:"Tous les champs obligatoires sont remplis"; const b=$("#mnMiss"); if(b) b.style.display=miss.length?"":"none"; }
+function mntGo(a,p){ MN.sec=a; renderList(); scrollTo(0,0); setTimeout(()=>{ const t=(p&&(document.getElementById("q_"+p.replace(/\./g,"_"))))||null; if(t){ scrollTo({top:t.getBoundingClientRect().top+scrollY-80,behavior:"smooth"}); const i=t.querySelector("input,select,textarea"); if(i) setTimeout(()=>i.focus({preventScroll:true}),350); } },80); }
+function mntMissModal(){ const m=MN.cur; m.tried=true; const miss=mntMissing(m); MN.sec=null; renderList(); scrollTo(0,0); if(!miss.length) return;
+  const secs=mntSections(m), tt=a=>(secs.find(s=>s.id===a)||{}).t||"";
+  const d=document.createElement("div"); d.className="modal"; d.innerHTML=`<div class="box wide"><h3 style="margin:0 0 6px;font-family:var(--f-title)">Il manque ${miss.length} champ(s)</h3><p class="m" style="font-size:13px;color:var(--muted);margin:0 0 10px">Le rapport ne peut pas être terminé. Touchez une ligne pour y aller.</p>
+    <div class="evpick" style="max-height:55vh;overflow:auto">${miss.map((x,i)=>`<button data-go="${i}"><b>${esc(tt(x.a))}</b> — ${esc(x.l)}</button>`).join("")}</div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost btn-sm" id="mmX">Fermer</button></div></div>`;
+  document.body.appendChild(d); d.querySelector("#mmX").onclick=()=>d.remove();
+  d.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ const x=miss[+b.dataset.go]; d.remove(); mntGo(x.a,x.p); }); }
+function mntAsk(title,val){ return new Promise(res=>{ const d=document.createElement("div"); d.className="modal"; d.innerHTML=`<div class="box wide"><h3 style="margin:0 0 8px;font-family:var(--f-title)">${esc(title)}</h3><input id="maV" value="${esc(val||"")}" style="width:100%;box-sizing:border-box;min-height:44px;border-radius:10px;border:1.5px solid var(--line);padding:0 12px;font-size:15px;background:var(--bg);color:var(--fg)">
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost btn-sm" id="maX">Annuler</button><button class="btn btn-or btn-sm" id="maOk">OK</button></div></div>`; document.body.appendChild(d);
+  const i=d.querySelector("#maV"); setTimeout(()=>i.focus(),50); d.querySelector("#maX").onclick=()=>{ d.remove(); res(null); }; d.querySelector("#maOk").onclick=()=>{ const v=i.value.trim(); d.remove(); res(v||null); }; }); }
+function mntBind(){ const m=MN.cur; const re=()=>{ const y=scrollY; mntSave(); renderList(); scrollTo(0,y); };
+  $("#mnBack").onclick=()=>{ mntSave(); if(MN.sec){ MN.sec=null; renderList(); scrollTo(0,0); return; } MN.cur=null; renderList(); scrollTo(0,0); };
+  const dl=$("#mnDel"); if(dl) dl.onclick=async()=>{ if(await confirmBox("Effacer le brouillon de ce téléphone ? (ce qui a déjà été envoyé dans Notion y reste)","Effacer")){ mntDrop(m.id); MN.cur=null; renderList(); } };
+  const mb=$("#mnMiss"); if(mb) mb.onclick=mntMissModal;
+  document.querySelectorAll("[data-msec]").forEach(b=>b.onclick=()=>mntGo(b.dataset.msec));
+  const nx=$("#mnNext"); if(nx) nx.onclick=()=>{ mntSave(); const id=nx.dataset.next; if(id) mntGo(id); else { MN.sec=null; renderList(); scrollTo(0,0); } };
+  document.querySelectorAll("[data-mq]").forEach(b=>b.onclick=()=>{ const p=b.dataset.mq; mntSetP(m,p,mntGetP(m,p)===b.dataset.v?"":b.dataset.v); re(); });
+  document.querySelectorAll("[data-mi]").forEach(i=>{ i.oninput=()=>{ mntSetP(m,i.dataset.mi,i.value); mntSave(); mntBar(); }; if(i.tagName==="SELECT"||i.type==="date") i.onchange=re; });
+  document.querySelectorAll("[data-msel]").forEach(s=>s.onchange=()=>{ const p=s.dataset.msel; mntSetP(m,p,s.value); if(s.value!=="Autre") mntSetP(m,p+"New",false); re(); });
+  document.querySelectorAll("[data-mautre]").forEach(i=>{ const done=()=>{ const v=i.value.trim(); if(!v) return; const p=i.dataset.mautre; const val=p.endsWith("marque")?v.toUpperCase():v;
+      mntSetP(m,p,val); mntSetP(m,p+"New",true); mntLearn(p.endsWith("marque")?"brand":"type",val,mntGetP(m,p.replace(/type$/,"marque"))); re(); toast("« "+val+" » ajouté à la liste pour les prochaines fois."); };
+    i.onchange=done; i.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); i.blur(); } }; });
+  document.querySelectorAll("[data-mcomadd]").forEach(b=>b.onclick=()=>{ m.com=m.com||{}; m.com[b.dataset.mcomadd]=""; re(); setTimeout(()=>{ const i=document.querySelector(`[data-mcom="${b.dataset.mcomadd}"]`); if(i) i.focus(); },60); });
+  document.querySelectorAll("[data-mcom]").forEach(i=>{ i.oninput=()=>{ m.com[i.dataset.mcom]=i.value; mntSave(); };
+    i.onchange=()=>{ if(!i.value.trim()){ delete m.com[i.dataset.mcom]; re(); } }; });
+  document.querySelectorAll("[data-mres]").forEach(b=>b.onclick=()=>{ m.cfg.res=b.dataset.mres; re(); });
+  document.querySelectorAll("[data-mcf]").forEach(b=>b.onclick=()=>{ const k=b.dataset.mcf, d=+b.dataset.d; if(k.startsWith("bat")){ const i=+k.slice(3); m.cfg.bat[i]=Math.max(0,Math.min(8,(+m.cfg.bat[i]||0)+d)); } else m.cfg[k]=Math.max(0,Math.min(8,(+m.cfg[k]||0)+d)); mntFix(m); re(); });
+  document.querySelectorAll("[data-mst]").forEach(b=>b.onclick=()=>{ const p=b.dataset.mst; mntSetP(m,p,Math.max(1,Math.min(20,(+mntGetP(m,p)||+b.dataset.def||1)+(+b.dataset.d)))); re(); });
+  const ok=$("#mnCfgOk"); if(ok) ok.onclick=()=>{ m.cfg.ok=true; MN.sec=null; re(); toast("Configuration confirmée : le rapport est prêt."); };
+  const nr=$("#mnNr"); if(nr) nr.onchange=()=>{ m.edt.nr=nr.checked; re(); };
+  document.querySelectorAll("[data-mcc]").forEach(b=>b.onclick=()=>{ mntSetP(m,"concl",MNT_CONCL[+b.dataset.mcc]); re(); });
+  document.querySelectorAll("[data-mnew]").forEach(b=>b.onclick=async()=>{ const [i,f,act,sug]=b.dataset.mnew.split("|"); const o=m.ond[+i]; const lb=(f==="marque"?"Marque":"Type")+" d'onduleur "+(+i+1);
+    if(act==="sug"){ m.log.push({l:lb,o:o[f],n:sug+" (doublon fusionné)",by:mntMe(),at:new Date().toISOString()}); o[f]=sug; o[f+"New"]=false; }
+    else if(act==="keep"){ m.log.push({l:lb,o:o[f],n:o[f]+" (gardé dans la liste)",by:mntMe(),at:new Date().toISOString()}); o[f+"New"]=false; }
+    else if(act==="edit"){ const v=await mntAsk("Corriger : "+lb,o[f]); if(!v) return; const nv=f==="marque"?v.toUpperCase():v; m.log.push({l:lb,o:o[f],n:nv,by:mntMe(),at:new Date().toISOString()}); o[f]=nv; o[f+"New"]=false; }
+    else if(act==="del"){ m.log.push({l:lb,o:o[f],n:"retiré de la liste (le rapport garde la valeur)",by:mntMe(),at:new Date().toISOString()}); o[f+"New"]=false; o.noList=true; }
+    re(); });
+  const cb=$("#mnCen"); if(cb) cb.onclick=async()=>{ const pg=await cpvPick(cpvKw((m.cen&&m.cen.name)||m.evTitle),"Quelle centrale ?","Le rapport sera rattaché à cette centrale."); if(!pg) return;
+    try{ m.cen=await mntCenInfo(pg.id); }catch(e){ m.cen={id:pg.id,name:stripEmoji(ptxt((pg.properties||{})["Nom de la Centrale"]))}; } m.cfg.ok=false; m.cfgFrom=""; await mntPrefill(m).catch(()=>{}); re(); };
+  document.querySelectorAll("[data-mph]").forEach(b=>b.onclick=()=>mntPickPhotos(b.dataset.mph));
+  document.querySelectorAll("[data-mphcat]").forEach(s=>s.onchange=()=>{ const p=m.photos[+s.dataset.mphcat]; const old=p.cat; if(p.cap==null||p.cap===MNT_CAP[old]) p.cap=MNT_CAP[s.value]; p.cat=s.value; if(m.adm) m.log.push({l:"Photo de "+(p.by||"?"),o:old,n:s.value,by:mntMe(),at:new Date().toISOString()}); re(); });
+  document.querySelectorAll("[data-mphcap]").forEach(i=>i.oninput=()=>{ m.photos[+i.dataset.mphcap].cap=i.value; mntSave(); });
+  document.querySelectorAll("[data-mphdel]").forEach(b=>b.onclick=async()=>{ if(!await confirmBox("Retirer cette photo du rapport ?","Retirer")) return; const p=m.photos.splice(+b.dataset.mphdel,1)[0]; if(p&&p.blk) m.del.push(p.blk); if(m.adm&&p) m.log.push({l:"Photo "+p.cat+" de "+(p.by||"?"),o:"présente",n:"retirée",by:mntMe(),at:new Date().toISOString()}); re(); });
+  document.querySelectorAll("[data-mview]").forEach(im=>im.onclick=()=>{ const d=document.createElement("div"); d.className="modal viewer"; d.innerHTML=`<img src="${im.src}" alt="" style="max-width:100%;max-height:90vh;margin:auto;display:block">`; d.onclick=()=>d.remove(); document.body.appendChild(d); });
+  document.querySelectorAll("[data-msigclr]").forEach(b=>b.onclick=()=>{ m.sig[b.dataset.msigclr]=""; re(); });
+  setTimeout(()=>document.querySelectorAll("canvas[data-msig]").forEach(cv=>{ const k=cv.dataset.msig; const pad=valPad(cv); cv.addEventListener("pointerup",()=>{ if(pad.drawn){ m.sig[k]=pad.img(); mntSave(); } }); }),60);
+  const pv=$("#mnPrev"); if(pv) pv.onclick=()=>mntPreview(m);
+  const ps=$("#mnPush"); if(ps) ps.onclick=async()=>{ ps.disabled=true; try{ const n=await mntPush(m,m.role==="main"&&!m.status?MNT_ST_DRAFT:"",false); toast(m.role==="photo"||m.status==="À valider"?`${n} photo(s) envoyée(s) dans le rapport.`:`Brouillon enregistré dans Notion${n?` (${n} photo(s))`:""}.`); await mntSyncIn(true); }
+    catch(e){ toast("Envoi impossible : "+((e&&e.message)||"erreur")+" — tout reste sur le téléphone."); } const y=scrollY; renderList(); scrollTo(0,y); };
+  const sy=$("#mnSync"); if(sy) sy.onclick=()=>mntSyncIn(false);
+  const dn=$("#mnDone"); if(dn) dn.onclick=()=>mntFinish(m);
+  const ko=$("#mnKo"); if(ko) ko.onclick=()=>mntReturn(m);
+  const va=$("#mnVal"); if(va) va.onclick=()=>mntValidate(m); }
+
+/* ---------- fin du technicien ---------- */
+async function mntFinish(m){ m.tried=true; const miss=mntMissing(m); if(miss.length){ mntMissModal(); return; }
+  if(!await confirmBox("Terminer et envoyer le rapport au responsable maintenance ? Vous ne pourrez plus le modifier, sauf s'il vous le renvoie.","Envoyer")) return;
+  const b=$("#mnDone"); if(b){ b.disabled=true; b.innerHTML="<span>Envoi…</span>"; }
+  m.t1=Date.now(); m.com_v=""; try{ await mntPush(m,"À valider"); m.photos.forEach(p=>{ if(p.blk) p.data=""; }); mntSave(); toast("Rapport envoyé : il attend la validation du responsable maintenance."); MN.cur=null; MN.list=null; renderList(); scrollTo(0,0); }
+  catch(e){ m.t1=0; mntSave(); if(b){ b.disabled=false; b.innerHTML=BI.ok+"<span>Terminer</span>"; } toast("Envoi impossible : "+((e&&e.message)||"erreur")+" — le rapport reste sur le téléphone, réessayez avec du réseau."); } }
+
+/* ---------- liste des rapports (onglet Maintenance › Rapports) ---------- */
+function renderMntRap(){ if(MN.cur){ renderMnt(); return; } mntCss(); const val=mntCanVal();
+  const F=[["todo","À terminer"],["val","À valider"],["ok","Validés"]];
+  $("#app").innerHTML=`<div class="wrap">${headerHTML("Rapports de maintenance",val?"Rapports des techniciens : contrôlez, corrigez si besoin, puis validez et signez. Le PDF part dans Notion à la validation.":"Vos rapports en cours et ceux renvoyés en correction. Démarrez un rapport depuis le Planning.")}
+    <div id="mnLoc"></div><div class="toolbar"><div class="fchips" role="group" aria-label="Statut" style="margin:0">${F.map(([v,l])=>`<button data-mf="${v}" aria-pressed="${MN.f===v}">${esc(l)}</button>`).join("")}</div><button class="btn btn-ghost btn-sm" id="mnRf">${ICO.refresh}<span>Actualiser</span></button></div>
+    <div id="mnRes"><div class="card empty">Chargement…</div></div></div>`;
+  document.querySelectorAll("[data-mf]").forEach(b=>b.onclick=()=>{ MN.f=b.dataset.mf; MN.list=null; renderList(); });
+  $("#mnRf").onclick=()=>{ MN.list=null; mntLoadList(); };
+  const loc=(lsGet("cx_mnt_idx")||[]).map(mntGet).filter(Boolean).filter(x=>x.status!=="À valider");
+  $("#mnLoc").innerHTML=loc.length?`<div class="mn-sub">Sur ce téléphone</div>${loc.map(x=>`<div class="card va"><div class="va-h"><b>${esc((x.cen&&x.cen.name)||stripEmoji(x.evTitle)||"Rapport")}</b><span class="va-st ${x.status==="En correction"?"co":"todo"}">${esc(x.status==="En correction"?"En correction":x.role==="photo"?"Mes photos":"Brouillon")}</span></div>
+    <div class="va-m">${esc([frDate(x.date),x.photos.length+" photo(s)",mntMissing(mntFix(x)).length?mntMissing(x).length+" champ(s) à remplir":"complet"].join(" · "))}</div><div class="va-b"><button class="btn btn-or btn-sm" data-mloc="${esc(x.id)}">Continuer</button></div></div>`).join("")}`:"";
+  document.querySelectorAll("[data-mloc]").forEach(b=>b.onclick=()=>{ MN.sec=null; MN.cur=mntFix(mntGet(b.dataset.mloc)); renderList(); scrollTo(0,0); mntSyncIn(true); });
+  if(MN.list) mntDrawList(); else mntLoadList(); }
+async function mntLoadList(){ const el=$("#mnRes"); if(!el) return; const nr=notionReady(); if(nr){ el.innerHTML=notReadyHTML(nr); bindCommon(el); return; }
+  const S={todo:[MNT_ST_DRAFT,"En correction"],val:["À valider"],ok:["Validé","Envoyé au client"]}[MN.f];
+  try{ const j=await notion("POST","databases/"+RAPPORT_DB+"/query",{page_size:60,filter:{or:S.map(s=>({property:"Statut",select:{equals:s}}))},sorts:[{property:"Date",direction:"descending"}]}); MN.list=j.results||[]; mntDrawList(); }
+  catch(e){ el.innerHTML=`<div class="card empty">${esc((e&&e.message)||"Chargement impossible")}</div>`; } }
+function mntDrawList(){ const el=$("#mnRes"); if(!el) return; const L=MN.list||[]; const val=mntCanVal();
+  if(!L.length){ el.innerHTML=`<div class="card empty">Aucun rapport ici pour le moment.</div>`; return; }
+  el.innerHTML=L.map((pg,i)=>{ const P=pg.properties||{}; const st=ptxt(P["Statut"]); const pdf=pfiles(P["PDF du rapport"])[0]; const com=ptxt(P["Commentaire validation"]);
+    return `<div class="card va"><div class="va-h"><b>${esc(ptxt(P["Rapport"])||"Rapport")}</b><span class="va-st ${st==="Validé"||st==="Envoyé au client"?"ok":st==="En correction"?"co":"todo"}">${esc(st||"—")}</span></div>
+      <div class="va-m">${esc([pdate(P["Date"])?frDate(pdate(P["Date"])):"",ptxt(P["Technicien"])].filter(Boolean).join(" · ")||"—")}</div>
+      ${pchkb(P["Curative à prévoir"])?`<div class="va-w">⚠ Curative : ${esc(ptxt(P["Nature à prévoir"])||"à prévoir")}</div>`:""}${com&&st==="En correction"?`<div class="va-m">À corriger : ${esc(com)}</div>`:""}
+      ${st==="Validé"?`<div class="va-m">Validé par <b>${esc(ptxt(P["Validé par"])||"—")}</b>${pdate(P["Validé le"])?" le "+esc(frDate(pdate(P["Validé le"]))):""}</div>`:""}
+      <div class="va-b">${pdf&&pdf.url?`<button class="btn btn-ghost btn-sm" data-mpdf="${i}">Voir le PDF</button>`:""}<button class="btn btn-ghost btn-sm" data-mpg="${i}">Ouvrir dans Notion</button>
+      ${st==="À valider"&&val?`<button class="btn btn-or btn-sm" data-mop="${i}">Contrôler et valider</button>`:st===MNT_ST_DRAFT||st==="En correction"?`<button class="btn btn-or btn-sm" data-mop="${i}">${st==="En correction"?"Corriger":"Ouvrir"}</button>`:""}</div></div>`; }).join("");
+  el.querySelectorAll("[data-mpdf]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.mpdf].properties||{})["PDF du rapport"])[0]; if(f) openUrl(f.url); });
+  el.querySelectorAll("[data-mpg]").forEach(b=>b.onclick=()=>{ const pg=L[+b.dataset.mpg]; openUrl(pg.url||nurl(pg.id)); });
+  el.querySelectorAll("[data-mop]").forEach(b=>b.onclick=()=>mntOpenPage(L[+b.dataset.mop],b)); }
+async function mntOpenPage(pg,btn){ if(btn){ btn.disabled=true; btn.textContent="Chargement…"; } const P=pg.properties||{}; const st=ptxt(P["Statut"]); MN.sec=null;
+  try{ const r=await mntPull(pg.id); if(!r.data){ if(btn){ btn.disabled=false; btn.textContent="Contrôler et valider"; } if(st==="À valider"&&mntCanVal()&&typeof valModal==="function"){ if(typeof VAL!=="undefined") VAL.m=true; valModal(pg); return; } throw {message:"ce rapport n'a pas été rempli avec l'appli (pas de données)"}; }
+    const loc=mntGet(r.data.id); const base=loc&&loc.page===pg.id&&(loc.updatedAt||0)>(r.data.updatedAt||0)&&st!=="À valider"?loc:r.data;
+    const m=mntFix(Object.assign({},base,{page:pg.id,dataBlk:r.dataBlk,status:st,com_v:ptxt(P["Commentaire validation"]),photos:(base.photos||[]).filter(p=>!p.blk),del:[]}));
+    mntMergePhotos(m,r.photos); m.adm=st==="À valider"&&mntCanVal(); if(m.adm) m.log=m.log||[]; else { m.role="main"; m.tech=m.tech||mntMe(); }
+    MN.cur=m; if(!m.adm) mntSave(); renderList(); scrollTo(0,0); }
+  catch(e){ if(btn){ btn.disabled=false; btn.textContent="Ouvrir"; } toast("Ouverture impossible : "+((e&&e.message)||"erreur")); } }
+
+/* ---------- validation par le responsable maintenance ---------- */
+async function mntReturn(m){ const d=document.createElement("div"); d.className="modal";
+  d.innerHTML=`<div class="box wide"><h3 style="margin:0 0 6px;font-family:var(--f-title)">Renvoyer en correction</h3><label class="f">Ce qu'il faut corriger *<textarea id="mrC" rows="3"></textarea></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost btn-sm" id="mrX">Annuler</button><button class="btn btn-or btn-sm" id="mrOk">Renvoyer</button></div></div>`;
+  document.body.appendChild(d); d.querySelector("#mrX").onclick=()=>d.remove();
+  d.querySelector("#mrOk").onclick=async()=>{ const c=d.querySelector("#mrC").value.trim(); if(!c){ toast("Indiquez ce qu'il faut corriger."); return; }
+    try{ m.com_v=c; await mntPush(m,"En correction"); await notion("PATCH","pages/"+m.page,{properties:{"Commentaire validation":rt(c)}}); mntDrop(m.id); d.remove(); toast("Rapport renvoyé au technicien."); MN.cur=null; MN.list=null; renderList(); }
+    catch(e){ toast("Échec : "+((e&&e.message)||"erreur")); } }; }
+function mntValidate(m){ m.tried=true; const miss=mntMissing(m); if(miss.length){ mntMissModal(); toast("Complétez ou renvoyez en correction : des champs obligatoires sont vides."); return; }
+  const d=document.createElement("div"); d.className="modal";
+  d.innerHTML=`<div class="box wide"><h3 style="margin:0 0 4px;font-family:var(--f-title)">Valider le rapport</h3><p class="m" style="font-size:13px;color:var(--muted);margin:0 0 10px">${esc(mntTitle(m))}${m.log.length?` · ${m.log.length} correction(s) de votre part`:""}</p>
+    <label class="f">Responsable maintenance<input id="mvN" value="${esc(mntMe())}" autocomplete="name"></label><label class="f">Commentaire (facultatif, non imprimé)<textarea id="mvC" rows="2"></textarea></label>
+    <div style="font-size:13px;font-weight:600;margin:6px 0 4px">Signature (visa sur le PDF)</div><canvas class="sig" id="mvS" style="height:140px;width:100%"></canvas>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="hint" style="margin:0">Signer avec le doigt.</span><button class="btn btn-ghost btn-sm" id="mvClr" type="button">Effacer</button></div>
+    <p class="hint" id="mvSt" style="margin:8px 0 0"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost btn-sm" id="mvX">Annuler</button><button class="btn btn-or btn-sm" id="mvOk">Valider et envoyer le PDF</button></div></div>`;
+  document.body.appendChild(d); let pad=null; setTimeout(()=>{ pad=valPad(d.querySelector("#mvS")); },60);
+  d.querySelector("#mvClr").onclick=()=>pad&&pad.clear(); d.querySelector("#mvX").onclick=()=>d.remove();
+  d.querySelector("#mvOk").onclick=async()=>{ const nom=d.querySelector("#mvN").value.trim(), com=d.querySelector("#mvC").value.trim(); const stl=d.querySelector("#mvSt"), b=d.querySelector("#mvOk");
+    if(!nom){ toast("Indiquez votre nom."); return; } if(!pad||!pad.drawn){ toast("La signature est obligatoire."); return; }
+    b.disabled=true; const say=t=>{ stl.textContent=t; };
+    try{ const now=new Date(); m.visa={nom,sig:pad.img(),at:now.toISOString()};
+      say("Lecture des photos…"); const r=await mntPull(m.page); mntMergePhotos(m,r.photos);
+      say("Création du PDF…"); const b64=await mntPdf(m); const fname=("Rapport_"+(m.num||"")+"_"+((m.cen&&m.cen.name)||"centrale")+"_"+m.date).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,80)+".pdf";
+      say("Envoi du PDF…"); const up=await nativeCall("notionUpload",b64,fname,"application/pdf"); let j=null; try{ j=JSON.parse(up.text); }catch(e){} if(!(up.status===200&&j&&j.id)) throw {message:"le PDF n'a pas pu être envoyé ("+((j&&j.message)||up.status)+")"};
+      const pdfId=j.id; say("Mise en page dans Notion…"); await mntWriteBody(m,pdfId,r,say);
+      const props=mntProps(m,"Validé"); Object.assign(props,{"Validé le":{date:{start:ymd(now)}},"Validé par":rt(nom+" — Responsable maintenance"),"Commentaire validation":rt(com),"PDF du rapport":{files:[{type:"file_upload",file_upload:{id:pdfId},name:fname}]}});
+      await notion("PATCH","pages/"+m.page,{properties:props});
+      say("Mise à jour de la centrale…"); await mntWriteBack(m).catch(()=>{});
+      d.remove(); mntDrop(m.id); MN.cur=null; MN.list=null; renderList(); toast("Rapport validé : PDF déposé dans Rapports d'intervention Maintenance."); }
+    catch(e){ b.disabled=false; say(""); toast("Échec : "+((e&&e.message)||"erreur")+" — rien n'a été validé."); } }; }
+async function mntWriteBody(m,pdfId,r,say){ const T=t=>[{type:"text",text:{content:String(t).slice(0,1900)}}]; const miss=[];
+  const blk=[{type:"callout",callout:{icon:{type:"emoji",emoji:m.cura==="OUI"?"⚠️":"✅"},rich_text:T(m.concl+(m.cura==="OUI"?"\nCurative à prévoir : "+m.nat:""))}},{type:"pdf",pdf:{type:"file_upload",file_upload:{id:pdfId}}},
+    {type:"paragraph",paragraph:{rich_text:T(`Configuration : ${m.cfg.res==="tri"?"triphasé":"monophasé"} · ${m.cfg.ond} onduleur(s) · ${m.cfg.mp} module(s) de puissance · ${m.cfg.bat.slice(0,m.cfg.mp).reduce((a,b)=>a+(+b||0),0)} batterie(s)`)}}];
+  if(m.log.length){ blk.push({type:"heading_3",heading_3:{rich_text:T("Corrections du responsable maintenance")}}); m.log.forEach(x=>blk.push({type:"bulleted_list_item",bulleted_list_item:{rich_text:T(`${x.l} : ${x.o||"vide"} → ${x.n||"vide"} (${x.by})`)}})); }
+  blk.push({type:"heading_3",heading_3:{rich_text:T("Photos")}});
+  for(const [i,p] of mntPhSorted(m).entries()){ if(!p.data) continue; say(`Envoi des photos ${i+1}/${m.photos.length}…`); const up=await nativeCall("notionUpload",String(p.data).split(",")[1],`${p.cat}_${i+1}.jpg`,"image/jpeg"); let j=null; try{ j=JSON.parse(up.text); }catch(e){}
+    if(up.status===200&&j&&j.id) blk.push({type:"image",image:{type:"file_upload",file_upload:{id:j.id},caption:T([(p.cap!=null?p.cap:MNT_CAP[p.cat])||"",p.by].filter(Boolean).join(" — "))}}); else miss.push(i+1); }
+  if(miss.length) blk.push({type:"paragraph",paragraph:{rich_text:T("Photos non envoyées : "+miss.join(", ")+" (elles sont dans le PDF).")}});
+  const keep={type:"toggle",toggle:{rich_text:T("Données de l'appli (ne pas modifier)"),children:[mntCode("CNX_DATA",mntData(m))]}};
+  say("Nettoyage des données provisoires…"); for(const p of r.photos) await mntDelBlk(p.blk); if(r.dataBlk) await mntDelBlk(r.dataBlk);
+  for(let i=0;i<blk.length;i+=90) await notion("PATCH","blocks/"+m.page+"/children",{children:blk.slice(i,i+90)});
+  await notion("PATCH","blocks/"+m.page+"/children",{children:[keep]}).catch(()=>{}); }
+/* complète la fiche de la centrale avec ce que le technicien a constaté (réseau vide, N° de série absents) */
+async function mntWriteBack(m){ if(!m.cen||!m.cen.id) return; const c=m.cfg;
+  try{ const pg=await notion("GET","pages/"+m.cen.id); if(!ptxt((pg.properties||{})["Réseau"])) await notion("PATCH","pages/"+m.cen.id,{properties:{"Réseau":{select:{name:c.res==="tri"?"Triphasé":"Monophasé"}}}}); }catch(e){}
+  let have=new Set(); try{ have=new Set((await queryAll(MI_DB,{property:"🌞 Centrales Solaires 1",relation:{contains:m.cen.id}})).map(r=>ptxt((r.properties||{})["Numéro de série"]).trim().toUpperCase())); }catch(e){ return; }
+  const list=[]; for(let i=0;i<c.ond;i++) if(!m.ond[i].noList) list.push(["Onduleur",m.ond[i]]); for(let i=0;i<c.mp;i++){ list.push(["Batterie",m.mp[i]]); for(let j=0;j<(+c.bat[i]||0);j++) list.push(["Batterie",m.bat[i][j]]); }
+  for(const [ty,o] of list){ const sn=String(o.serie||"").trim(); if(!sn||have.has(sn.toUpperCase())) continue; have.add(sn.toUpperCase());
+    const P={"Numéro de série":{title:[{text:{content:sn}}]},"Type":{select:{name:ty}},"🌞 Centrales Solaires 1":{relation:[{id:m.cen.id}]},"Commentaire":rt("Ajouté depuis le rapport de maintenance du "+frDate(m.date))};
+    if(o.type) P["Désignation"]={select:{name:String(o.type).replace(/,/g," ").slice(0,90)}}; if(o.marque) P["Marque"]={select:{name:String(o.marque).replace(/,/g," ").toUpperCase().slice(0,90)}};
+    try{ await notion("POST","pages",{parent:{database_id:MI_DB},properties:P}); }catch(e){ try{ delete P["Désignation"]; delete P["Marque"]; await notion("POST","pages",{parent:{database_id:MI_DB},properties:P}); }catch(e2){} } } }
+
+/* ---------- PDF (même trame que les rapports actuels) ---------- */
+async function mntPreview(m){ const b=$("#mnPrev"); if(b) b.disabled=true;
+  try{ const b64=await mntPdf(m); const name="Apercu_rapport_"+String((m.cen&&m.cen.name)||"maintenance").replace(/[^A-Za-z0-9]+/g,"_").slice(0,40)+".pdf";
+    if(NATIVE&&NATIVE.openPdf){ const r=await nativeCall("savePdf",b64,name); if(r.status!==200) toast("Aperçu impossible : "+r.text); else NATIVE.openPdf(r.text); }
+    else { const bin=Uint8Array.from(atob(b64),ch=>ch.charCodeAt(0)); window.open(URL.createObjectURL(new Blob([bin],{type:"application/pdf"})),"_blank"); } }
+  catch(e){ toast("Aperçu impossible : "+((e&&e.message)||"erreur")); } finally{ const b2=$("#mnPrev"); if(b2) b2.disabled=false; } }
+async function mntPdf(m){ if(!window.jspdf) throw {message:"générateur PDF non chargé"}; await ensurePdfFonts(); m=mntFix(m); const c=m.cfg;
+  const {jsPDF}=window.jspdf; const d=new jsPDF({unit:"mm",format:"a4"}); const HASF=PDF_FONTS&&PDF_FONTS.length===4; if(HASF) PDF_FONTS.forEach(([fn,fam,st,b])=>{ d.addFileToVFS(fn,b); d.addFont(fn,fam,st); });
+  const PF=HASF?"Lato":"helvetica", TF=HASF?"LeagueSpartan":"helvetica", OR=[239,123,26], GR=[70,71,72], W=210, M=14, CW=W-2*M; let y=0;
+  const clean=v=>String(v??"").replace(/→/g,">").replace(/[^\x00-\xFF€œŒ’‘“”…–—·]/g,"");
+  const head=()=>{ d.addImage(LOGO,"PNG",M,6,46,46*294/900); d.setTextColor(...GR); d.setFont(TF,"bold"); d.setFontSize(14); d.text("RAPPORT D'INTERVENTION",W-M,13,{align:"right"});
+    d.setFont(PF,"normal"); d.setFontSize(8.5); d.setTextColor(...OR); d.text(clean(`${(m.cen&&m.cen.name)||""} · ${frDate(m.date)}`),W-M,18.5,{align:"right"}); d.setFillColor(...OR); d.rect(0,25,W,1.2,"F"); y=33; };
+  const need=h=>{ if(y+h>280){ d.addPage(); head(); } };
+  const h2=t=>{ need(26); d.setFont(TF,"bold"); d.setFontSize(11); d.setTextColor(...OR); d.text(clean(t.toUpperCase()),M,y); y+=2; d.setDrawColor(230,230,230); d.setLineWidth(0.3); d.line(M,y,W-M,y); y+=5; d.setTextColor(...GR); };
+  const col=(rows)=>{ const half=(CW-6)/2; for(let i=0;i<rows.length;i+=2){ const pair=rows.slice(i,i+2);
+      const hs=pair.map(([l,,,cm])=>{ d.setFont(PF,"normal"); d.setFontSize(8.6); const a=d.splitTextToSize(clean(l),half-30).length*3.9; d.setFontSize(7.8); const b=cm?d.splitTextToSize(clean(cm),half).length*3.4+0.8:0; return a+b; }); const h=Math.max(...hs)+2.2; need(h);
+      pair.forEach(([l,v,bad,cm],k)=>{ const x=M+k*(half+6); d.setFont(PF,"normal"); d.setFontSize(8.6); d.setTextColor(...GR); const L=d.splitTextToSize(clean(l),half-30); d.text(L,x,y);
+        d.setFont(PF,"bold"); d.setTextColor(...(v===""||v==null?[170,170,170]:bad?[181,71,8]:[30,122,60])); d.text(clean(v===""||v==null?"-":v),x+half,y,{align:"right"});
+        if(cm){ d.setFont(PF,"italic"); d.setFontSize(7.8); d.setTextColor(181,71,8); d.text(d.splitTextToSize(clean(cm),half),x,y+L.length*3.9); } }); y+=h; } y+=2; };
+  const cm=p=>String((m.com||{})[p]||"").trim();
+  const q=(k,v,p)=>[v||"",mntBad(k,v),cm(p)];
+  head();
+  const info=[["Client",(m.cen&&m.cen.client)||""],["Site",(m.cen&&m.cen.name)||""],["Commune / île",[m.cen&&m.cen.commune,m.cen&&m.cen.ile].filter(Boolean).join(" · ")],["Puissance PV installée",m.cen&&m.cen.wc?m.cen.wc.toLocaleString("fr-FR")+" Wc":""],
+    ["Intervention",m.num?"#"+m.num:""],["Type d'intervention",m.type],["Niveau",m.niveau||""],["Technicien(s)",mntTechs(m)],["Date",frDate(m.date)],["Durée réalisée",m.t1?(t=>Math.floor(t/60)+"h"+String(t%60).padStart(2,"0"))(Math.max(1,Math.round((m.t1-m.t0)/60000))):""],["Réseau",c.res==="tri"?"Triphasé":"Monophasé"]];
+  d.setFontSize(9); info.filter(x=>x[1]).forEach(([k,v],i)=>{ need(5.4); d.setFont(PF,"bold"); d.setTextColor(...GR); d.text(clean(k),M,y); d.setFont(PF,"normal"); d.text(d.splitTextToSize(clean(v),CW-48)[0],M+48,y); y+=5; }); y+=3;
+  const secQ=id=>{ const [,st,items]=MNT_SECS.find(x=>x[0]===id); return [st,items.map(([k,l])=>[l,...q(k,m.v[k],"v."+k)])]; };
+  ["modules","chassis","cablerie"].forEach(id=>{ const [t,r]=secQ(id); h2(t); col(r); });
+  const eqRows=(E,o,base,isOnd)=>{ const r=E.id.map(([k,l])=>[l,(isOnd&&o[k]==="Autre")?"":(o[k]||""),false,cm(base+"."+k)]).concat(E.mes.map(([k,l,u])=>[l+" ("+u+")",o[k]||"",false,cm(base+"."+k)]));
+    if(isOnd) mntVoc(o).keys.forEach(([k,l])=>{ if(mntNum(o[k])||cm(base+"."+k)) r.push([l+" (Voc)",o[k]||"",false,cm(base+"."+k)]); }); return r.concat(E.ctl.map(([k,l])=>[l,...q(k,o[k],base+"."+k)])); };
+  for(let i=0;i<c.ond;i++){ h2(c.ond>1?"Onduleur "+(i+1):"Onduleur"); col(eqRows(MNT_EQ.ond,m.ond[i],"ond."+i,true)); }
+  for(let i=0;i<c.mp;i++){ h2("Module de puissance "+(i+1)); col(eqRows(MNT_EQ.mp,m.mp[i],"mp."+i)); for(let j=0;j<(+c.bat[i]||0);j++){ h2(`Batterie ${i+1}${j+1}`); col(eqRows(MNT_EQ.bat,m.bat[i][j],"bat."+i+"."+j)); } }
+  { const [t,r]=secQ("cofdc"); h2(t); col(r); }
+  { const [t,r]=secQ("cofac"); h2(t); col(r.concat(mntTens(m).map(([k,l])=>[l+" (V)",m.v[k]||"",false,cm("v."+k)]))); }
+  h2("Mesures EDT"); col(m.edt.nr?[["Index EDT","Non relevable",true],["Motif",m.edt.motif||"",false]]:[["Compteur consommation 1.8.0 (kWh)",m.v.edt_conso||"",false,cm("v.edt_conso")],["Compteur revente surplus 2.8.0 (kWh)",m.v.edt_revente||"",false,cm("v.edt_revente")]]);
+  h2("Maintenance curative"); col([["Maintenance curative nécessaire",m.cura,m.cura==="OUI"]]);
+  if(m.cura==="OUI"&&m.nat){ d.setFont(PF,"normal"); d.setFontSize(9); const L=d.splitTextToSize(clean("Nature : "+m.nat),CW); need(L.length*4.3+2); d.setTextColor(181,71,8); d.text(L,M,y); y+=L.length*4.3+3; d.setTextColor(...GR); }
+  h2("Conclusion"); { d.setFont(PF,"normal"); d.setFontSize(9.5); const L=d.splitTextToSize(clean(m.concl),CW); need(L.length*4.6+2); d.text(L,M,y); y+=L.length*4.6+4; }
+  need(60); h2("Signatures"); const sw=(CW-8)/2;
+  const sg=(x,t,img,sub)=>{ d.setFont(PF,"bold"); d.setFontSize(9); d.setTextColor(...GR); d.text(clean(t),x,y); d.setDrawColor(200,200,200); d.rect(x,y+2,sw,30); if(img){ try{ d.addImage(img,"JPEG",x+1,y+3,sw-2,28); }catch(e){} }
+    else if(sub){ d.setFont(PF,"italic"); d.setFontSize(8.5); d.setTextColor(120,120,120); d.text(d.splitTextToSize(clean(sub),sw-6),x+3,y+9); } };
+  sg(M,"Client : "+((m.sig.cliNom)||(m.cen&&m.cen.client)||""),m.sig.abs?"":m.sig.cli,m.sig.abs?"Client absent : "+m.sig.abs:"");
+  sg(M+sw+8,"CONEXUN : "+(m.tech||""),m.sig.tech,""); y+=38;
+  if(m.visa){ need(44); d.setFont(PF,"bold"); d.setFontSize(9); d.setTextColor(...GR); d.text(clean(`Contrôlé et validé par ${m.visa.nom} — Responsable maintenance, le ${new Date(m.visa.at).toLocaleDateString("fr-FR")}`),M,y); d.setDrawColor(200,200,200); d.rect(M,y+2,sw,30); try{ d.addImage(m.visa.sig,"JPEG",M+1,y+3,sw-2,28); }catch(e){} y+=38; }
+  const ph=mntPhSorted(m).filter(p=>p.data); if(ph.length){ d.addPage(); head(); h2("Photos"); const w=(CW-8)/3, h=w*0.75; let x=M;
+    ph.forEach((p,i)=>{ if(i%3===0){ need(h+10); x=M; } try{ d.addImage(p.data,"JPEG",x,y,w,h); }catch(e){} d.setFont(PF,"normal"); d.setFontSize(7.5); d.setTextColor(...GR);
+      d.text(d.splitTextToSize(clean((p.cap!=null?p.cap:MNT_CAP[p.cat])||(MNT_PH.find(z=>z[0]===p.cat)||[,p.cat])[1]),w).slice(0,3),x,y+h+3.5); x+=w+4; if(i%3===2||i===ph.length-1) y+=h+13; }); }
+  const n=d.getNumberOfPages(); for(let i=1;i<=n;i++){ d.setPage(i); d.setFontSize(7); d.setTextColor(140,140,140); d.setFont(PF,"normal"); d.text(clean(`SARL CONEXUN — Rapport d'intervention · ${(m.cen&&m.cen.name)||""} · ${frDate(m.date)} · page ${i}/${n}`),W/2,291,{align:"center"}); }
+  return ab2b64(d.output("arraybuffer")); }
+
 
 /* ---------- Paramètres (administrateurs) ---------- */
 const C={items:null,loading:false,err:""};
@@ -4452,7 +4989,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1939;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1940;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
