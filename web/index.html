@@ -175,6 +175,19 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:
 .day .none{font-size:13px;color:var(--muted);padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .ev{padding:12px 14px;display:flex;flex-direction:column;gap:5px;border-left:4px solid var(--or)}
 .ev.m{border-left-color:#2C5C9A}
+.ast-hero{padding:16px;border-left:5px solid #C8372D;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.ast-hero.next{border-left-color:var(--line)}.ast-hero.none{border-left-color:#E0A100}
+.ast-hero .k{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ast-hero .p{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ast-hero .p b{font-size:20px;font-family:var(--f-title)}.ast-hero.next .p b{font-size:16px}
+.ast-me{font-size:12px;font-weight:700;background:var(--or);color:#fff;border-radius:99px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+.ast-wk{padding:11px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ast-wk.past{opacity:.55}.ast-wk.cur{border-left:4px solid #C8372D}
+.ast-wk .d{font-size:13px;font-weight:700;min-width:128px;font-variant-numeric:tabular-nums}
+.ast-wk .n{flex:1;font-weight:600;min-width:120px}.ast-wk .n.no{color:var(--muted);font-weight:500}
+.ast-home{width:100%;text-align:left;border:1.5px solid var(--line);border-left:5px solid #C8372D;border-radius:12px;background:var(--card);color:var(--fg);padding:11px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit}
+.ast-home small{color:var(--muted);font-size:12.5px}.ast-home.me{background:#C8372D;border-color:#C8372D;color:#fff}.ast-home.me small{color:#fff;opacity:.9}
+.ast-chk{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.ast-chk label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;font-weight:600;font-size:14px}
 .ev .tm{font-size:12.5px;font-weight:700;color:var(--or-ink);font-variant-numeric:tabular-nums}
 .ev .c{font-weight:600;overflow-wrap:anywhere}
 .ev .who{display:flex;flex-wrap:wrap;gap:5px}
@@ -1950,7 +1963,7 @@ const ICO={
   parametres:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   commun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>'};
 const GROUPS=[
-  ["accueil","Accueil",[["home","Accueil"]]],
+  ["accueil","Accueil",[["home","Accueil"],["astreinte","Astreinte"]]],
   ["construction","Construction",[["plan_c","Planning"],["fiches","Fiches"],["travaux","Travaux"],["valider","À valider"],["rapports","Rapports"]]],
   ["maintenance","Maintenance",[["plan_m","Planning"],["mnt_rap","Rapports"],["valider_m","À valider"]]],
   ["logistique","Logistique",[["plan_l","Planning"],["tvx_l","Fiches travaux"],["stock","Stock"],["mouvements","Mouvements"],["arrivages","Arrivages"]]],
@@ -2085,12 +2098,75 @@ function homeTodo(){ const el=document.getElementById("homeTodo"); if(!el||!SESS
   el.querySelectorAll("[data-todo]").forEach(b=>b.onclick=()=>{ const x=it[+b.dataset.todo]; if(x[0]==="recep"&&x[4]&&FRC_MEM[x[4]]){ FRC.cur=frcFix(FRC_MEM[x[4]]); } switchTab(x[0]); });
   if(isRM()&&_todoValM===null&&MCP&&hasToken()){ _todoValM=0; notion("POST","databases/"+RAPPORT_DB+"/query",{page_size:50,filter:{property:"Statut",select:{equals:"À valider"}}}).then(j=>{ _todoValM=(j.results||[]).length; if(_todoValM&&tab==="home") homeTodo(); }).catch(()=>{}); }
   if(isRT()&&_todoVal===null&&MCP&&hasToken()){ _todoVal=0; notion("POST","databases/"+AUTO_DB+"/query",{page_size:50,filter:{property:"Statut",select:{equals:"À valider"}}}).then(j=>{ _todoVal=(j.results||[]).length; if(_todoVal&&tab==="home") homeTodo(); }).catch(()=>{}); } }
+/* ================= ASTREINTE ================= */
+const AST={items:lsGet("cx_ast")||null,loading:false,err:"",at:0,opts:null,dir:lsGet("cx_astdir")||null};
+const AST_TYPE="Astreinte", AST_POOL=["Kahea","Tauhitinui","Steed","Teiho"];
+const astCanEdit=()=>isRM();
+const astFmt=d=>d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+const astNorm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();
+function astSame(k,w){ if(k.length<2||w.length<2) return false; if(k===w) return true; if(Math.min(k.length,w.length)>=4&&(k.startsWith(w)||w.startsWith(k))) return true;
+  if(k.length<6||w.length<6||Math.abs(k.length-w.length)>1) return false; let i=0,j=0,d=0; while(i<k.length&&j<w.length){ if(k[i]===w[j]){ i++; j++; continue; } if(++d>1) return false; if(k.length>w.length) i++; else if(w.length>k.length) j++; else { i++; j++; } } return d+(k.length-i)+(w.length-j)<=1; }
+function astTel(name){ const w=astNorm(name); const a=(AST.dir||[]).find(x=>astNorm(x.nom+" "+x.login).split(/[\s._-]+/).some(k=>astSame(k,w))); return a?{tel:a.tel||"",nom:a.nom||name}:{tel:"",nom:name}; }
+function astWeek(off){ const mon=weekStart(off), sun=addDays(mon,6), a=ymd(mon), b=ymd(sun); const ev=(AST.items||[]).filter(e=>e.start.slice(0,10)<=b&&(e.end||e.start).slice(0,10)>=a);
+  return {off,mon,sun,ev,tech:[...new Set(ev.flatMap(e=>e.tech))],notes:ev.map(e=>e.notes).filter(Boolean).join(" · ")}; }
+async function loadAst(force){ if(notionReady()||!SESSION) { drawAst(); return; } if(AST.loading) return; if(!force&&AST.at&&Date.now()-AST.at<120e3){ drawAst(); homeAst(); return; }
+  AST.loading=true; AST.err=""; drawAst();
+  try{ const j=await notion("POST","databases/"+PLAN_DB+"/query",{page_size:100,filter:{and:[{property:"Type",select:{equals:AST_TYPE}},{property:"Date / Heure",date:{on_or_after:ymd(addDays(weekStart(0),-35))}}]},sorts:[{property:"Date / Heure",direction:"ascending"}]});
+    AST.items=(j.results||[]).map(planRow).filter(e=>e.start&&e.valid!=="Annulé"); AST.at=Date.now(); lsSet("cx_ast",AST.items);
+    if(!AST.dirAt||Date.now()-AST.dirAt>30*60e3){ try{ const k=await notion("POST","databases/"+ACCES_DB+"/query",{page_size:100,filter:{property:"Actif",checkbox:{equals:true}}});
+        AST.dir=(k.results||[]).map(pg=>{ const Q=pg.properties||{}; return {nom:ptxt(Q["Nom"]),login:ptxt(Q["Identifiant"]),tel:pphone(Q["Téléphone service"])}; }); AST.dirAt=Date.now(); lsSet("cx_astdir",AST.dir); }catch(e){} } }
+  catch(e){ AST.err=(e&&e.message)||"Erreur Notion"; }
+  AST.loading=false; drawAst(); homeAst(); }
+function astPeople(w,big){ return w.tech.map(t=>{ const a=astTel(t), num=String(a.tel||"").replace(/[^\d+]/g,"");
+    return `<div class="p"><span><b>${esc(a.nom||t)}</b>${isMe(t)?`<span class="ast-me">C'est vous</span>`:""}</span>${num.length>=6?`<button class="btn ${big?"btn-or":"btn-ghost"} btn-sm" data-url="tel:${esc(num)}" aria-label="Appeler ${esc(a.nom||t)}">📞 ${esc(a.tel)}</button>`:`<span style="font-size:12.5px;color:var(--muted)">Téléphone non renseigné</span>`}</div>`; }).join(""); }
+function renderAst(){
+  $("#app").innerHTML=`<div class="wrap">${headerHTML("Astreinte","Qui est d'astreinte, semaine par semaine (du lundi au dimanche). "+(astCanEdit()?"Vous pouvez attribuer et modifier les semaines.":"Le planning est tenu par le responsable maintenance."))}
+    <div class="wkopts"><button class="btn btn-ghost btn-sm" id="asRef">Actualiser</button>${astCanEdit()?`<button class="btn btn-or btn-sm" id="asNew">${BI.plus}<span>Attribuer une semaine</span></button>`:""}</div>
+    <div id="astRes"></div></div>`;
+  $("#asRef").onclick=()=>loadAst(true); const n=$("#asNew"); if(n) n.onclick=()=>{ let o=0; while(o<26&&astWeek(o).tech.length) o++; astModal(astWeek(o)); };
+  drawAst(); loadAst(false); }
+function drawAst(){ const el=$("#astRes"); if(!el) return;
+  const nr=notionReady(); if(nr){ el.innerHTML=notReadyHTML(nr); bindCommon(el); return; }
+  if(!AST.items){ el.innerHTML=AST.err?`<div class="card empty"><b>Astreinte indisponible</b>${esc(AST.err)}</div>`:`<div class="card empty">Lecture du planning d'astreinte…</div>`; return; }
+  const cur=astWeek(0), nxt=astWeek(1), per=w=>"du "+astFmt(w.mon)+" au "+astFmt(w.sun);
+  let h=AST.err?`<div class="card empty" style="margin-bottom:10px">${esc(AST.err)} — dernières données connues.</div>`:"";
+  h+=cur.tech.length?`<div class="card ast-hero"><span class="k">Cette semaine · ${esc(per(cur))}</span>${astPeople(cur,true)}${cur.notes?`<span style="font-size:13px">${esc(cur.notes)}</span>`:""}</div>`
+    :`<div class="card ast-hero none"><span class="k">Cette semaine · ${esc(per(cur))}</span><div class="p"><b>Personne n'est d'astreinte</b>${astCanEdit()?`<button class="btn btn-or btn-sm" data-asw="0">Attribuer</button>`:""}</div></div>`;
+  h+=`<div class="card ast-hero next"><span class="k">Semaine prochaine · ${esc(per(nxt))}</span>${nxt.tech.length?astPeople(nxt,false):`<div class="p"><b style="color:var(--muted)">Pas encore attribuée</b>${astCanEdit()?`<button class="btn btn-ghost btn-sm" data-asw="1">Attribuer</button>`:""}</div>`}</div>`;
+  h+=`<h2 class="todo-h" style="margin-top:16px">Planning d'astreinte</h2><div class="list">`;
+  for(let o=-2;o<=9;o++){ const w=astWeek(o);
+    h+=`<div class="card ast-wk ${o<0?"past":""} ${o===0?"cur":""}"><span class="d">${esc(astFmt(w.mon))} → ${esc(astFmt(w.sun))}</span><span class="n ${w.tech.length?"":"no"}">${w.tech.length?w.tech.map(t=>esc(t)+(isMe(t)?` <span class="ast-me" style="margin-left:2px">vous</span>`:"")).join(", "):"—"}</span>${astCanEdit()&&o>=0?`<button class="btn btn-ghost btn-sm" data-asw="${o}">${w.tech.length?"Modifier":"Attribuer"}</button>`:""}</div>`; }
+  h+=`</div>`; if(AST.loading) h+=`<div class="vmsg">Mise à jour…</div>`;
+  el.innerHTML=h; bindCommon(el); el.querySelectorAll("[data-asw]").forEach(b=>b.onclick=()=>astModal(astWeek(+b.dataset.asw))); }
+async function astOptions(){ if(AST.opts) return AST.opts; let names=[]; try{ const d=await notion("GET","databases/"+PLAN_DB); names=((((d.properties||{})["Technicien"]||{}).multi_select||{}).options||[]).map(o=>o.name); }catch(e){}
+  const pool=AST_POOL.filter(n=>!names.length||names.includes(n)); AST.opts={pool:pool.length?pool:AST_POOL,others:names.filter(n=>!AST_POOL.includes(n)&&n!=="Stagiaire")}; return AST.opts; }
+async function astModal(w){ if(!astCanEdit()) return; const O=await astOptions(); const ev=w.ev[0]||null; const sel=new Set(w.tech);
+  const m=document.createElement("div"); m.className="modal"; const box=n=>`<label><input type="checkbox" value="${esc(n)}" ${sel.has(n)?"checked":""}>${esc(n)}</label>`;
+  m.innerHTML=`<div class="box wide"><p style="margin:0 0 4px"><b>Astreinte de la semaine</b></p><p style="margin:0 0 10px;font-size:13px;color:var(--muted)">Du lundi ${esc(astFmt(w.mon))} au dimanche ${esc(astFmt(w.sun))}</p>
+    <div style="font-size:13px;font-weight:600">Qui prend l'astreinte ?</div><div class="ast-chk">${O.pool.map(box).join("")}</div>
+    ${O.others.length?`<details ${O.others.some(n=>sel.has(n))?"open":""}><summary style="font-size:13px;cursor:pointer;padding:4px 0">Autre personne</summary><div class="ast-chk">${O.others.map(box).join("")}</div></details>`:""}
+    <label class="f" style="margin-top:8px">Remarque (facultatif)<textarea id="asN" rows="2" placeholder="ex. remplaçant, consignes">${esc(ev?ev.notes:"")}</textarea></label>
+    <span class="err" id="asErr" role="alert"></span>
+    <div style="display:grid;gap:8px;margin-top:10px"><button class="btn btn-or" id="asOk">Enregistrer</button>${ev&&isAdmin()?`<button class="btn btn-ghost" id="asDel">Retirer l'astreinte de cette semaine</button>`:""}<button class="btn btn-ghost" id="asX">Annuler</button></div></div>`;
+  document.body.appendChild(m); const close=()=>m.remove(); m.querySelector("#asX").onclick=close; m.onclick=e=>{ if(e.target===m) close(); };
+  const done=msg=>{ close(); AST.at=0; if(typeof W!=="undefined"&&W.cache) W.cache={}; toast(msg); loadAst(true); };
+  m.querySelector("#asOk").onclick=async()=>{ const who=[...m.querySelectorAll('.ast-chk input:checked')].map(x=>x.value); if(!who.length){ m.querySelector("#asErr").textContent="Cochez au moins une personne."; return; }
+    const b=m.querySelector("#asOk"); b.disabled=true; b.textContent="Enregistrement…";
+    const props={"Événement":{title:[{text:{content:("Astreinte — "+who.join(", ")).slice(0,200)}}]},"Type":{select:{name:AST_TYPE}},"Date / Heure":{date:{start:ymd(w.mon),end:ymd(w.sun)}},"Technicien":{multi_select:who.map(name=>({name}))},"Notes":{rich_text:[{type:"text",text:{content:m.querySelector("#asN").value.trim().slice(0,1900)}}]}};
+    try{ if(ev) await notion("PATCH","pages/"+ev.id,{properties:props}); else await notion("POST","pages",{parent:{database_id:PLAN_DB},icon:{type:"emoji",emoji:"🚨"},properties:Object.assign(props,{"Validation":{status:{name:"Validé"}}})}); done("Astreinte enregistrée."); }
+    catch(e){ b.disabled=false; b.textContent="Enregistrer"; m.querySelector("#asErr").textContent="Échec : "+((e&&e.message)||"erreur"); } };
+  const dl=m.querySelector("#asDel"); if(dl) dl.onclick=async()=>{ if(!await confirmBox("Retirer l'astreinte de cette semaine ?","Retirer")) return; try{ for(const e of w.ev) await notion("PATCH","pages/"+e.id,{archived:true}); done("Astreinte retirée."); }catch(e){ toast("Échec : "+((e&&e.message)||"erreur")); } }; }
+function homeAst(){ const el=document.getElementById("homeAst"); if(!el) return; if(!SESSION||!AST.items){ el.innerHTML=""; return; } const w=astWeek(0); const me=w.tech.some(isMe);
+  el.innerHTML=w.tech.length?`<button class="ast-home ${me?"me":""}" id="haGo"><b>🚨 ${me?"Vous êtes d'astreinte cette semaine":"Astreinte cette semaine : "+esc(w.tech.map(t=>astTel(t).nom||t).join(", "))}</b><small>Jusqu'au dimanche ${esc(astFmt(w.sun))} · toucher pour voir le planning${me?"":" et appeler"}</small></button>`
+    :(astCanEdit()?`<button class="ast-home" id="haGo" style="border-left-color:#E0A100"><b>⚠️ Personne n'est d'astreinte cette semaine</b><small>Toucher pour attribuer</small></button>`:"");
+  const g=document.getElementById("haGo"); if(g) g.onclick=()=>switchTab("astreinte"); }
 function renderHome(){
   const h=new Date().getHours(); const hello=h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir";
   const who=SESSION?(SESSION.nom||SESSION.login):"";
   $("#app").innerHTML=`<div class="wrap home">
     <h1>${hello}${who?" "+esc(who.split(" ").slice(-1)[0]):""} !</h1>
     <p class="sub">Choisissez une section.</p>
+    <div id="homeAst"></div>
     <div id="homeTodo"></div>
     <div class="tiles">${HOME_TILES.filter(([k,l,d,soon])=>soon?isAdmin():canEnter(k)).map(([k,l,d,soon])=>{ const lk=!soon&&!canEnter(k);
       return `<button class="tile ${soon?"soon":""} t-${k}" ${soon?'disabled aria-disabled="true"':`data-go="${k}"`}>
@@ -2100,7 +2176,7 @@ function renderHome(){
       </button>`; }).join("")}</div>
     ${SESSION?`<div class="whoami"><span>Connecté : <b>${esc(who)}</b></span></div>`:`<div class="whoami"><span>Sans compte</span><button id="wIn">Se connecter</button></div>`}
   </div>`;
-  homeTodo();
+  homeTodo(); homeAst(); if(SESSION) loadAst(false);
   $("#app").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>openGroup(b.dataset.go));
   const o=$("#wOut"); if(o) o.onclick=logout;
   const wi=$("#wIn"); if(wi) wi.onclick=()=>{ GUEST=false; renderList(); };
@@ -3557,7 +3633,7 @@ async function loadActivite(show){
   const t0=new Date(); t0.setHours(0,0,0,0);
   await beat(true);
   const [a,r]=await Promise.allSettled([
-    (async()=>{ let all=[],cursor=null; do{ const j=await notion("POST","databases/"+ACCES_DB+"/query",Object.assign({page_size:100},cursor?{start_cursor:cursor}:{})); all=all.concat(j.results||[]); cursor=j.has_more?j.next_cursor:null; }while(cursor); return all; })(),
+    (async()=>{ let all=[],cursor=null; do{ const j=await notion("POST","databases/"+ACCES_DB+"/query",Object.assign({page_size:100},cursor?{start_cursor:cursor}:{})); all=all.concat((j.results||[]).filter(notLien)); cursor=j.has_more?j.next_cursor:null; }while(cursor); return all; })(),
     notion("POST","databases/"+AUTO_DB+"/query",{page_size:100,filter:{timestamp:"created_time",created_time:{on_or_after:t0.toISOString()}},sorts:[{timestamp:"created_time",direction:"descending"}]})]);
   if(a.status==="fulfilled"){ AD.err=""; AD.acc=a.value.map(pg=>{ const P=pg.properties||{}; const d=P["Dernière activité"]; return {id:pg.id,login:ptxt(P["Identifiant"]),nom:ptxt(P["Nom"])||ptxt(P["Identifiant"]),groupes:pmulti(P["Groupes"]),actif:!!(P["Actif"]&&P["Actif"].checkbox),last:d&&d.date?d.date.start:"",dev:ptxt(P["Appareil"]),tel:pphone(P["Téléphone service"])}; }); }
   else AD.err=a.reason&&a.reason.code==="http_404"?"Base « Accès appli » non connectée à l'intégration CONEXUN dans Notion.":((a.reason&&a.reason.message)||"Erreur Notion");
@@ -3613,6 +3689,7 @@ function renderList(){
   else if(tab==="valider"){ if(isRT()){ VAL.m=false; renderValider(); } else { tab="fiches"; renderFiches(); } }
   else if(tab==="mnt_rap"){ if(MN.tab!=="mnt_rap"){ MN.f="todo"; MN.list=null; MN.tab="mnt_rap"; } renderMntRap(); }
   else if(tab==="valider_m"){ if(isRM()){ VAL.m=true; if(MN.tab!=="valider_m"){ MN.f="val"; MN.list=null; MN.tab="valider_m"; } renderMntRap(); } else { tab="plan_m"; renderWeek("plan_m"); } }
+  else if(tab==="astreinte") renderAst();
   else if(tab==="moncompte") renderMonCompte();
   else if(tab==="compta") renderCompta();
   else if(tab==="supervision"){ tab="plan_m"; renderWeek("plan_m"); }
@@ -4749,12 +4826,13 @@ async function mntPdf(m){ if(!window.jspdf) throw {message:"générateur PDF non
 /* ---------- Paramètres (administrateurs) ---------- */
 const C={items:null,loading:false,err:""};
 function compteRow(pg){ const P=pg.properties||{}; return {id:pg.id,login:ptxt(P["Identifiant"]).trim(),nom:ptxt(P["Nom"]).trim(),tel:pphone(P["Téléphone service"]),groupes:pmulti(P["Groupes"]),actif:!!(P["Actif"]&&P["Actif"].checkbox),hasPw:!!ptxt(P["Mot de passe"])}; }
+const notLien=pg=>!(((pg&&pg.properties)||{})["Lien appli"]||{}).url;
 async function loadComptes(){
   if(notionReady()){ drawComptes(); return; }
   C.loading=true; C.err=""; drawComptes();
   try{ let all=[], cursor=null;
     do{ const j=await notion("POST","databases/"+ACCES_DB+"/query",Object.assign({page_size:100},cursor?{start_cursor:cursor}:{}));
-      all=all.concat((j.results||[]).map(compteRow)); cursor=j.has_more?j.next_cursor:null; }while(cursor);
+      all=all.concat((j.results||[]).filter(notLien).map(compteRow)); cursor=j.has_more?j.next_cursor:null; }while(cursor);
     C.items=all.sort((a,b)=>(b.actif-a.actif)||a.login.localeCompare(b.login,"fr"));
   }catch(e){ C.err=e&&e.code==="http_404"?"Base « Accès appli » non connectée à l'intégration CONEXUN dans Notion.":((e&&e.message)||"Erreur Notion"); }
   C.loading=false; drawComptes();
@@ -4989,7 +5067,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1940;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1941;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
