@@ -4218,7 +4218,7 @@ function openCpv(x){
 
 
 /* ---------- planning de la semaine ---------- */
-const PLAN_TYPES={plan_c:["1 - Chantier","9 - Test de découplage"],plan_m:["2 - Maintenance","3 - Intervention"],plan_l:["5 - Logistique"]};
+const PLAN_TYPES={plan_c:["1 - Chantier","9 - Test de découplage"],plan_m:["2 - Maintenance"],plan_l:["5 - Logistique"]};
 const W={off:0,cache:{},loading:false,err:"",mine:!!lsGet("cx_mine")};
 function weekStart(off){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)+off*7); return d; }
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -4245,7 +4245,7 @@ async function loadWeek(kind,force){
 function renderWeek(kind){
   const mon=weekStart(W.off), sun=addDays(mon,6);
   const fmt=d=>d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
-  $("#app").innerHTML=`<div class="wrap">${headerHTML("Planning de la semaine",kind==="plan_c"?"Chantiers et tests de découplage prévus dans Notion.":kind==="plan_l"?"Livraisons, enlèvements et tâches logistiques prévus dans Notion.":"Maintenances et interventions prévues dans Notion.")}
+  $("#app").innerHTML=`<div class="wrap">${headerHTML("Planning de la semaine",kind==="plan_c"?"Chantiers et tests de découplage prévus dans Notion.":kind==="plan_l"?"Livraisons, enlèvements et tâches logistiques prévus dans Notion.":"Maintenances prévues dans Notion.")}
     <div class="wknav"><button class="btn btn-ghost btn-sm" id="wPrev" aria-label="Semaine précédente">←</button><b>Semaine du ${esc(fmt(mon))} au ${esc(fmt(sun))}</b><button class="btn btn-ghost btn-sm" id="wNext" aria-label="Semaine suivante">→</button></div>
     <div class="wkopts">${W.off?`<button class="btn btn-ghost btn-sm" id="wNow">Cette semaine</button>`:""}<button class="btn btn-ghost btn-sm" id="wRef">Actualiser</button>
       ${SESSION&&!isFieldTech()?`<div class="fchips" style="margin:0"><button id="wMine" aria-pressed="${W.mine}">Seulement moi</button></div>`:""}</div>
@@ -5077,7 +5077,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1942;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1943;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
