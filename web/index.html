@@ -173,6 +173,14 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:
 .day h3 .td{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--or);color:#fff;border-radius:99px;padding:2px 8px}
 .day.today h3{color:var(--or-ink)}
 .day .none{font-size:13px;color:var(--muted);padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+.mday{--dc:#2563EB;--ds:rgba(37,99,235,.10);margin-top:18px;padding:0 0 12px;border-radius:14px;background:var(--ds)}
+.mday.d1{--dc:#0F766E;--ds:rgba(15,118,110,.10)}.mday.d2{--dc:#15803D;--ds:rgba(21,128,61,.10)}.mday.d3{--dc:#7C3AED;--ds:rgba(124,58,237,.10)}.mday.d4{--dc:#BE185D;--ds:rgba(190,24,93,.10)}.mday.d5,.mday.d6{--dc:#475569;--ds:rgba(71,85,105,.10)}
+.mday h3{margin:0 0 10px;padding:10px 14px;border-radius:14px 14px 0 0;background:var(--dc);color:#fff;font-size:17px;gap:10px;flex-wrap:wrap}
+.mday h3 .dd{font-size:14px;font-weight:600;opacity:.92}.mday h3 .dc{margin-left:auto;font-size:12px;font-weight:700;background:rgba(255,255,255,.22);border-radius:99px;padding:3px 10px}
+.mday h3 .td{background:#fff;color:var(--dc)}.mday h3 .dp{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:rgba(0,0,0,.18);border-radius:99px;padding:2px 8px}
+.mday .list,.mday .none{margin:0 10px}.mday .card.ev{border-left:5px solid var(--dc)}
+.mday.today{box-shadow:0 0 0 3px var(--dc);background:var(--ds)}.mday.today h3{color:#fff;font-size:19px}
+.mday.past h3{opacity:.6}
 .ev{padding:12px 14px;display:flex;flex-direction:column;gap:5px;border-left:4px solid var(--or)}
 .ev.m{border-left-color:#2C5C9A}
 .ast-hero{padding:16px;border-left:5px solid #C8372D;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
@@ -4265,7 +4273,9 @@ function drawWeek(kind){
   for(let i=0;i<7;i++){ const d=addDays(mon,i), k=ymd(d);
     const evs=list.filter(e=>e.start.slice(0,10)<=k&&(e.end||e.start).slice(0,10)>=k).sort((a,b)=>a.start.localeCompare(b.start));
     if(i>=5&&!evs.length) continue;
-    h+=`<div class="day ${k===today?"today":""}"><h3>${esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})))}${k===today?`<span class="td">Aujourd'hui</span>`:""}</h3>`;
+    if(kind==="plan_m"){ const wd=d.toLocaleDateString("fr-FR",{weekday:"long"}), dm=d.toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
+      h+=`<div class="day mday d${i} ${k===today?"today":k<today?"past":""}"><h3><span class="dn">${esc(wd.charAt(0).toUpperCase()+wd.slice(1))}</span><span class="dd">${esc(dm)}</span>${k===today?`<span class="td">Aujourd'hui</span>`:k<today?`<span class="dp">Passé</span>`:""}<span class="dc">${evs.length?evs.length+" intervention"+(evs.length>1?"s":""):"Libre"}</span></h3>`; }
+    else h+=`<div class="day ${k===today?"today":""}"><h3>${esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})))}${k===today?`<span class="td">Aujourd'hui</span>`:""}</h3>`;
     h+=evs.length?`<div class="list">${evs.map(e=>{ const ix=items.indexOf(e); const multi=e.end&&e.end.slice(0,10)!==e.start.slice(0,10);
       const tm=e.start.includes("T")&&e.start.slice(0,10)===k?e.start.slice(11,16).replace(":","h"):multi?"Sur plusieurs jours":"Journée";
       const cn=e.client&&clientNames[e.client.replace(/-/g,"")]; const ci=e.client?clientInfo[e.client.replace(/-/g,"")]:null;
@@ -5067,7 +5077,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1941;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1942;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
