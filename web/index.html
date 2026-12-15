@@ -5247,7 +5247,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1959;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1960;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5360,7 +5360,8 @@ const SHL={items:null,loading:false,err:"",at:0};
 async function shLoadMine(force){ if(SHL.loading||!shOn()) return; if(!force&&SHL.at&&Date.now()-SHL.at<60e3){ drawShMine(); return; } SHL.loading=true; SHL.err=""; drawShMine();
   try{ const d0=ymd(addDays(new Date(),-45)), d1=ymd(addDays(new Date(),21));
     const j=await notion("POST","databases/"+PLAN_DB+"/query",{page_size:100,filter:{and:[{property:"Type",select:{equals:"1 - Chantier"}},{property:"Date / Heure",date:{on_or_after:d0}},{property:"Date / Heure",date:{on_or_before:d1}}]},sorts:[{property:"Date / Heure",direction:"descending"}]});
-    let evs=(j.results||[]).map(pg=>{ const Q=pg.properties||{}; const d=(Q["Date / Heure"]||{}).date||{}; return {id:pg.id,url:pg.url||nurl(pg.id),title:ptxt(Q["Événement"])||"Chantier",start:String(d.start||"").slice(0,10),tech:pmulti(Q["Technicien"]),notes:ptxt(Q["Notes"]),chantier:""}; });
+    let evs=(j.results||[]).map(pg=>{ const Q=pg.properties||{}; const d=(Q["Date / Heure"]||{}).date||{}; return {id:pg.id,url:pg.url||nurl(pg.id),title:ptxt(Q["Événement"])||"Chantier",start:String(d.start||"").slice(0,10),tech:pmulti(Q["Technicien"]),notes:ptxt(Q["Notes"]),chantier:"",valid:ptxt(Q["Validation"])}; });
+    evs=evs.filter(e=>e.valid==="Validé");
     if(isFieldTech()) evs=evs.filter(e=>e.tech.some(isMe));
     const k=await notion("POST","databases/"+AUTO_DB+"/query",{page_size:100,filter:{property:"Chantier planning",relation:{is_not_empty:true}},sorts:[{timestamp:"created_time",direction:"descending"}]});
     const map=new Map(); (k.results||[]).forEach(pg=>{ const Q=pg.properties||{}; const met=ptxt(Q["Métier"])==="Pose"?"pose":"elec"; prel(Q["Chantier planning"]).forEach(id=>{ const key=nid(id)+"|"+met; if(!map.has(key)) map.set(key,{st:ptxt(Q["Statut"])||"En cours",com:ptxt(Q["Commentaire validation"])}); }); });
@@ -5369,7 +5370,7 @@ async function shLoadMine(force){ if(SHL.loading||!shOn()) return; if(!force&&SH
   SHL.loading=false; drawShMine(); }
 function drawShMine(){ const el=$("#shMine"); if(!el) return;
   if(!SHL.items){ el.innerHTML=`<div class="card empty">${SHL.err?esc(SHL.err):"Lecture de vos chantiers…"}</div>`; return; }
-  if(!SHL.items.length){ el.innerHTML=`<div class="card empty"><b>Aucun chantier</b>${isFieldTech()?"Aucun chantier ne vous est attribué dans le planning (45 derniers jours et 3 semaines à venir).":"Aucun chantier dans le planning sur la période."}</div>`; return; }
+  if(!SHL.items.length){ el.innerHTML=`<div class="card empty"><b>Aucun chantier</b>${isFieldTech()?"Aucun chantier validé ne vous est attribué dans le planning (45 derniers jours et 3 semaines à venir).":"Aucun chantier validé dans le planning sur la période."}</div>`; return; }
   const po=myPoste(); const mine=e=>po==="pose"?e.pose:po==="elec"?e.elec:null;
   const ord=e=>{ const f=po==="rt"?(e.elec&&e.elec.st==="À valider"||e.pose&&e.pose.st==="À valider"?{st:"À valider"}:e.elec||e.pose):mine(e); return !f?2:f.st==="En correction"?0:f.st==="En cours"?1:f.st==="À valider"?3:4; };
   const chip=(f,lbl)=>{ const st=f?f.st:"À démarrer"; const cls=st==="Validé"?"done":st==="En correction"?"nc":st==="À valider"?"g-m":"draft"; return `<span class="chip ${cls}">${lbl?lbl+" : ":""}${esc(st)}</span>`; };
