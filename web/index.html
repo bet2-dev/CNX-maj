@@ -2187,10 +2187,24 @@ async function astModal(w){ if(!astCanEdit()) return; const O=await astOptions()
     try{ if(ev) await notion("PATCH","pages/"+ev.id,{properties:props}); else await notion("POST","pages",{parent:{database_id:PLAN_DB},icon:{type:"emoji",emoji:"🚨"},properties:Object.assign(props,{"Validation":{status:{name:"Validé"}}})}); done("Astreinte enregistrée."); }
     catch(e){ b.disabled=false; b.textContent="Enregistrer"; m.querySelector("#asErr").textContent="Échec : "+((e&&e.message)||"erreur"); } };
   const dl=m.querySelector("#asDel"); if(dl) dl.onclick=async()=>{ if(!await confirmBox("Retirer l'astreinte de cette semaine ?","Retirer")) return; try{ for(const e of w.ev) await notion("PATCH","pages/"+e.id,{archived:true}); done("Astreinte retirée."); }catch(e){ toast("Échec : "+((e&&e.message)||"erreur")); } }; }
-function homeAst(){ const el=document.getElementById("homeAst"); if(!el) return; if(!SESSION||!AST.items){ el.innerHTML=""; return; } const w=astWeek(0); const me=w.tech.some(isMe);
-  el.innerHTML=w.tech.length?`<button class="ast-home ${me?"me":""}" id="haGo"><b>🚨 ${me?"Vous êtes d'astreinte cette semaine":"Astreinte cette semaine : "+esc(w.tech.map(t=>astTel(t).nom||t).join(", "))}</b><small>Jusqu'au dimanche ${esc(astFmt(w.sun))} · toucher pour voir le planning${me?"":" et appeler"}</small></button>`
-    :(astCanEdit()?`<button class="ast-home" id="haGo" style="border-left-color:#E0A100"><b>⚠️ Personne n'est d'astreinte cette semaine</b><small>Toucher pour attribuer</small></button>`:`<button class="ast-home" id="haGo"><b>Planning d'astreinte</b><small>Personne cette semaine · toucher pour voir le planning</small></button>`);
-  const g=document.getElementById("haGo"); if(g) g.onclick=()=>switchTab("astreinte"); }
+const AST_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17v-4a5 5 0 0 1 10 0v4"/><path d="M5 17h14v3.5H5z"/><path d="M12 2.5v2.5M4.6 5.6l1.8 1.8M19.4 5.6l-1.8 1.8"/></svg>';
+function astFabOff(){ const f=document.getElementById("astFab"); if(f) f.remove(); const p=document.getElementById("astPop"); if(p) p.remove(); }
+function homeAst(){ const el=document.getElementById("homeAst"); if(el) el.innerHTML=""; const wasOpen=!!document.getElementById("astPop"); astFabOff();
+  if(!el||tab!=="home"||!SESSION||!AST.items) return; const w=astWeek(0); const me=w.tech.some(isMe), none=!w.tech.length;
+  const ini=none?(astCanEdit()?"!":""):(w.tech.length>1?String(w.tech.length):String(astTel(w.tech[0]).nom||w.tech[0]).trim().split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase());
+  const f=document.createElement("button"); f.id="astFab"; f.type="button"; f.className=(me?"me ":"")+(none?(astCanEdit()?"warn":"none"):"");
+  f.setAttribute("aria-label",none?"Astreinte : personne cette semaine":"Astreinte cette semaine : "+w.tech.map(t=>astTel(t).nom||t).join(", ")); f.setAttribute("aria-expanded","false");
+  f.innerHTML=AST_ICO+(ini?`<i>${esc(ini)}</i>`:""); document.body.appendChild(f);
+  const open=()=>{ const p=document.createElement("div"); p.id="astPop"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","Astreinte de la semaine");
+    p.innerHTML=`<div class="h"><b>${me?"Vous êtes d'astreinte":"Astreinte cette semaine"}</b><button type="button" id="astPopX" aria-label="Fermer">✕</button></div>
+      ${none?`<p class="no">Personne n'est d'astreinte cette semaine.</p>`:w.tech.map(t=>{ const a=astTel(t), num=String(a.tel||"").replace(/[^\d+]/g,""); return `<div class="p"><span class="av">${esc(String(a.nom||t).trim().split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase())}</span><span class="n"><b>${esc(a.nom||t)}</b><small>${isMe(t)?"C'est vous":(num.length>=6?esc(a.tel):"Téléphone non renseigné")}</small></span>${num.length>=6&&!isMe(t)?`<button type="button" class="call" data-tel="${esc(num)}" aria-label="Appeler ${esc(a.nom||t)}">Appeler</button>`:""}</div>`; }).join("")}
+      <small class="d">Du lundi ${esc(astFmt(w.mon))} au dimanche ${esc(astFmt(w.sun))}</small>
+      <button type="button" class="go" id="astPopGo">${none&&astCanEdit()?"Attribuer la semaine":"Voir le planning d'astreinte"}</button>`;
+    document.body.appendChild(p); f.setAttribute("aria-expanded","true");
+    p.querySelector("#astPopX").onclick=close; p.querySelector("#astPopGo").onclick=()=>{ close(); switchTab("astreinte"); };
+    p.querySelectorAll("[data-tel]").forEach(b=>b.onclick=()=>openUrl("tel:"+b.dataset.tel)); };
+  const close=()=>{ const p=document.getElementById("astPop"); if(p) p.remove(); f.setAttribute("aria-expanded","false"); };
+  f.onclick=()=>document.getElementById("astPop")?close():open(); if(wasOpen) open(); }
 function renderHome(){
   const h=new Date().getHours(); const hello=h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir";
   const who=SESSION?(SESSION.nom||SESSION.login):"";
@@ -3754,7 +3768,7 @@ function drawActivite(){
     openDoc({title:r.title,name:f.name,saveName:f.name,key:docKey(r.id,r.edited,"PDF",i,f.name,f.url),pageId:r.id,prop:"PDF du rapport",i,url:f.url,external:f.external,loadedAt:AD.at}); });
 }
 function renderList(){
-  document.body.classList.remove("on-start"); document.body.dataset.g=(SESSION||GUEST)?groupOf(tab):"";
+  astFabOff(); document.body.classList.remove("on-start"); document.body.dataset.g=(SESSION||GUEST)?groupOf(tab):"";
   if(!SESSION&&!GUEST) renderLogin("start");
   else if(tab==="home") renderHome();
   else if(!canEnter(groupOf(tab))) renderLogin(groupOf(tab));
@@ -5216,7 +5230,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1957;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1958;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5372,6 +5386,26 @@ renderList();
 })();</script>
 
 <style id="cx-ui2">
+#astFab{position:fixed;right:max(18px,env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);z-index:60;width:60px;height:60px;border-radius:50%;border:0;background:#C8372D;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28),0 2px 5px rgba(0,0,0,.18);transition:transform .15s}
+#astFab:hover{transform:scale(1.06)}#astFab:active{transform:scale(.95)}
+#astFab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #C8372D}
+#astFab svg{width:28px;height:28px}
+#astFab i{position:absolute;top:-4px;right:-4px;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:12px;background:#fff;color:#8E2219;border:2px solid #C8372D;font:700 11.5px/20px var(--f-title);font-style:normal;text-align:center}
+#astFab.warn{background:#E0A100;color:#3A2A00}#astFab.warn i{border-color:#E0A100;color:#5A4100}
+#astFab.none{background:#6B7280}
+#astFab.me::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid #C8372D;animation:astPulse 1.8s ease-out infinite}
+@keyframes astPulse{from{opacity:.8;transform:scale(.92)}to{opacity:0;transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){#astFab.me::after{animation:none;opacity:.5}#astFab{transition:none}}
+#astPop{position:fixed;right:max(18px,env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:60;width:min(320px,calc(100vw - 36px));box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 12px 34px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:10px}
+#astPop .h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#astPop .h b{font:700 16px var(--f-title);color:#C8372D}[data-theme="dark"] #astPop .h b{color:#FF8A7F}
+#astPop #astPopX{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
+#astPop .p{display:flex;align-items:center;gap:10px}
+#astPop .av{flex:none;width:40px;height:40px;border-radius:50%;background:#FBE4E1;color:#8E2219;display:grid;place-items:center;font:700 14px var(--f-title)}
+#astPop .n{flex:1;min-width:0;display:flex;flex-direction:column}#astPop .n b{font-size:15px;overflow-wrap:anywhere}#astPop small{color:var(--muted);font-size:13px}
+#astPop .call{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:0;background:#1E8A5F;color:#fff;font:700 14px var(--f-title);cursor:pointer}
+#astPop .no{margin:0;font-size:14.5px}
+#astPop .go{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font:600 14.5px var(--f-title);cursor:pointer}
 /* ===== CONEXUN — habillage v2 (accueil, navigation, couleur par catégorie) ===== */
 :root{--ac:var(--or);--ac-soft:var(--or-soft);--sh:0 1px 2px rgba(20,22,26,.05),0 6px 16px rgba(20,22,26,.05)}
 [data-theme="dark"]{--sh:0 1px 2px rgba(0,0,0,.4)}
