@@ -2463,7 +2463,9 @@ function cpRow(pg){ const P=pg.properties||{}; let d={}; try{ d=JSON.parse(ptxt(
     marge:pnum(P["Marge"]),pct:pnum(P["Marge %"]),nop:pnum(P["Articles sans prix"]),statut:ptxt(P["Statut"])||"À vérifier",d}; }
 async function cpPrices(force){
   if(CP.prices&&!force&&Date.now()-CP.pricesAt<10*60e3) return CP.prices;
-  const rows=await dsQueryAll(PRODUITS_DS,{filter:{and:[{property:"Actif",checkbox:{equals:true}},{property:"Suivi en stock",checkbox:{equals:true}}]}}); const bySku=new Map(), byName=new Map();
+  let rows=[],cpCur=null; do{ const j=await notion("POST","data_sources/"+PRODUITS_DS+"/query",Object.assign({page_size:100},cpCur?{start_cursor:cpCur}:{})); rows=rows.concat(j.results||[]); cpCur=j.has_more?j.next_cursor:null; }while(cpCur&&rows.length<5000); const bySku=new Map(), byName=new Map();
+  /* tous les produits du catalogue, même hors stock ou inactifs ; un produit actif et suivi en stock passe en dernier pour garder la priorité en cas de doublon */
+  const cpSc=pg=>{ const P=pg.properties||{}; return (P["Actif"]&&P["Actif"].checkbox?2:0)+(P["Suivi en stock"]&&P["Suivi en stock"].checkbox?1:0); }; rows.sort((a,b)=>cpSc(a)-cpSc(b));
   rows.forEach(pg=>{ const p=prodRow(pg); const pu=[p.last,p.pmp,p.cost].find(v=>v!=null&&v>0) /* dernier prix d'achat mis à jour d'abord */; if(pu==null) return;
     const it={pu,name:p.name,sku:p.sku}; if(p.sku){ const k=cpNk(p.sku); bySku.set(k,it); bySku.set(k.replace(/^0+/,""),it); } if(p.name) byName.set(cpNk(p.name),it); });
   CP.prices={bySku,byName}; CP.pricesAt=Date.now(); return CP.prices; }
@@ -5166,7 +5168,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1948;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1949;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
