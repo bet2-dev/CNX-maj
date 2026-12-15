@@ -524,6 +524,7 @@ h3.sub2{font-size:14px;color:var(--or-ink);margin:16px 0 4px}
 .tile.t-admin{border-top:4px solid var(--gr)}
 body.on-start .logo-band .in>img{visibility:hidden}
 body.on-start .logo-band .slogan{display:none}
+body.on-start .logo-band{background:transparent!important;border:0!important;box-shadow:none!important}
 .startw{min-height:calc(100vh - 90px);display:flex;flex-direction:column;justify-content:center;padding-bottom:40px!important}
 .st-logo{display:flex;flex-direction:column;align-items:center;gap:12px;margin:12px 0 22px}
 .st-logo img{width:min(74vw,330px);height:auto}
@@ -5215,7 +5216,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1956;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1957;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
