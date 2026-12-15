@@ -2188,7 +2188,7 @@ async function astModal(w){ if(!astCanEdit()) return; const O=await astOptions()
   const dl=m.querySelector("#asDel"); if(dl) dl.onclick=async()=>{ if(!await confirmBox("Retirer l'astreinte de cette semaine ?","Retirer")) return; try{ for(const e of w.ev) await notion("PATCH","pages/"+e.id,{archived:true}); done("Astreinte retirée."); }catch(e){ toast("Échec : "+((e&&e.message)||"erreur")); } }; }
 function homeAst(){ const el=document.getElementById("homeAst"); if(!el) return; if(!SESSION||!AST.items){ el.innerHTML=""; return; } const w=astWeek(0); const me=w.tech.some(isMe);
   el.innerHTML=w.tech.length?`<button class="ast-home ${me?"me":""}" id="haGo"><b>🚨 ${me?"Vous êtes d'astreinte cette semaine":"Astreinte cette semaine : "+esc(w.tech.map(t=>astTel(t).nom||t).join(", "))}</b><small>Jusqu'au dimanche ${esc(astFmt(w.sun))} · toucher pour voir le planning${me?"":" et appeler"}</small></button>`
-    :(astCanEdit()?`<button class="ast-home" id="haGo" style="border-left-color:#E0A100"><b>⚠️ Personne n'est d'astreinte cette semaine</b><small>Toucher pour attribuer</small></button>`:"");
+    :(astCanEdit()?`<button class="ast-home" id="haGo" style="border-left-color:#E0A100"><b>⚠️ Personne n'est d'astreinte cette semaine</b><small>Toucher pour attribuer</small></button>`:`<button class="ast-home" id="haGo"><b>Planning d'astreinte</b><small>Personne cette semaine · toucher pour voir le planning</small></button>`);
   const g=document.getElementById("haGo"); if(g) g.onclick=()=>switchTab("astreinte"); }
 function renderHome(){
   const h=new Date().getHours(); const hello=h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir";
@@ -3785,7 +3785,7 @@ function renderList(){
   const locked=!canEnter(grp[0]);
   if(!locked&&GROUP_LOCK[grp[0]]&&SESSION){ const w=$("#app .wrap"); if(w){ const who=document.createElement("div"); who.className="whoami";
     who.innerHTML=`<span>Connecté : <b>${esc(SESSION.nom||SESSION.login)}</b></span>`; w.insertBefore(who,w.firstChild); } }
-  if(!locked&&grp[2].length>1){ const w=$("#app .wrap"); if(w){ const sn=document.createElement("nav"); sn.className="subnav"; sn.setAttribute("aria-label",grp[1]);
+  if(!locked&&grp[2].length>1&&grp[0]!=="accueil"){ const w=$("#app .wrap"); if(w){ const sn=document.createElement("nav"); sn.className="subnav"; sn.setAttribute("aria-label",grp[1]);
     sn.innerHTML=grp[2].filter(([k])=>tabOk(k)).map(([k,l])=>`<button data-sub="${k}" ${k===tab?'aria-current="page"':""}>${esc(l)}</button>`).join("");
     w.insertBefore(sn,w.firstChild); sn.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>switchTab(b.dataset.sub)); const ac=sn.querySelector('[aria-current="page"]'); if(ac&&sn.scrollWidth>sn.clientWidth){ sn.classList.add("more"); sn.scrollLeft=Math.max(0,ac.offsetLeft-sn.clientWidth/2+ac.offsetWidth/2); } } }
   if(tab!=="home"){ const w=$("#app .wrap"); if(w){ const bc=document.createElement("div"); bc.className="crumb";
@@ -5215,7 +5215,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1955;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1956;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
