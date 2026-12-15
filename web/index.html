@@ -2527,13 +2527,17 @@ function drawCompta(){ const el=$("#cpRes"); if(!el) return; const nr=notionRead
   if(!CP.items){ el.innerHTML=CP.err?`<div class="card empty">${esc(CP.err)}</div>`:`<div class="card empty">Chargement…</div>`; return; }
   const it=CP.items; const ok=it.filter(x=>x.ht!=null); const sHT=ok.reduce((a,x)=>a+x.ht,0), sTot=ok.reduce((a,x)=>a+(x.tot||0),0);
   let h=CP.err?`<div class="card empty" style="margin-bottom:10px">${esc(CP.err)} - dernières données affichées.</div>`:"";
-  h+=`<div class="cpk"><div><span>Chantiers</span><b>${it.length}</b></div><div><span>Devis HT</span><b>${fmtF(sHT)}</b></div><div><span>Coûts</span><b>${fmtF(sTot)}</b></div><div><span>Marge moyenne</span><b>${sHT?cpPct((sHT-sTot)/sHT*100):"—"}</b></div></div>`;
+  const mMoy=sHT?(sHT-sTot)/sHT*100:null;
+  h+=`<div class="cpk"><div class="cpk-m cp-${cpCls(mMoy)}"><span>Marge moyenne</span><b>${cpPct(mMoy)}</b></div><div><span>Chantiers</span><b>${it.length}</b></div><div><span>Devis HT</span><b>${fmtF(sHT)}</b></div><div><span>Coûts</span><b>${fmtF(sTot)}</b></div></div>`;
+  if(it.length) h+=`<h2 class="cp-h">Chantiers</h2>`;
   if(!it.length) h+=`<div class="card empty"><b>Aucun chantier</b>Les chantiers apparaissent ici dès qu'un technicien finalise une fiche travaux.</div>`;
   h+=`<div class="list">${it.map((x,ix)=>{ const warn=[!x.cpv?"CPV à choisir":"",x.ttc==null?"montant du devis manquant":"",x.nop?x.nop+" article(s) sans prix":"",x.tva==null?"TVA du devis à confirmer":""].filter(Boolean);
-    return `<div class="card icard tap" data-cp="${ix}" role="button" tabindex="0"><div class="top"><span class="c">${esc(x.name)}</span><span class="chip ${cpCls(x.pct)}">${x.pct!=null?cpPct(x.pct):"Marge ?"}</span></div>
+    const part=x.ht&&x.tot!=null?Math.max(0,Math.min(100,Math.round(x.tot/x.ht*100))):null;
+    return `<div class="card icard tap cpc cp-${cpCls(x.pct)}" data-cp="${ix}" role="button" tabindex="0"><div class="top"><span class="c">${esc(x.name)}</span><span class="cp-pct">${x.pct!=null?cpPct(x.pct):"Marge à calculer"}</span></div>
       <span class="m">${[x.date?frDate(x.date):"",x.jours?x.jours+" j × "+(x.techs||0)+" tech."+(x.th?" · "+fmtF(x.th)+"/h":""):"",x.statut].filter(Boolean).map(esc).join(" · ")}</span>
-      <div class="cpl"><span>Devis HT <b>${fmtF(x.ht)}</b></span><span>Coût <b>${fmtF(x.tot)}</b></span><span>Marge <b>${fmtF(x.marge)}</b></span></div>
-      ${warn.length?`<span class="m" style="color:var(--warn,#b45309);font-size:12.5px">⚠ ${esc(warn.join(" · "))}</span>`:""}</div>`; }).join("")}</div>`;
+      <div class="cpg"><div><span>Devis HT</span><b>${fmtF(x.ht)}</b></div><div><span>Coût</span><b>${fmtF(x.tot)}</b></div><div class="mg"><span>Marge</span><b>${fmtF(x.marge)}</b></div></div>
+      ${part!=null?`<i class="cpbar"><u style="width:${part}%"></u></i><span class="cpbar-l"><span>Coûts : ${Math.round(x.tot/x.ht*100)} % du devis</span></span>`:""}
+      ${warn.length?`<span class="cpw"><b>À compléter</b><span>${esc(warn.join(" · "))}</span></span>`:""}</div>`; }).join("")}</div>`;
   el.innerHTML=h; el.querySelectorAll("[data-cp]").forEach(c=>c.onclick=()=>{ CP.cur=JSON.parse(JSON.stringify(CP.items[+c.dataset.cp])); renderCpEdit(); window.scrollTo(0,0); }); }
 async function cpLoadCpv(row){ if(!row.cpv) return null; try{ const pg=await notion("GET","pages/"+row.cpv); const P=pg.properties||{};
     const dv=prel(P["📒 Demande de devis"]); return {id:pg.id,name:ptxt(P["Nom de la Centrale"]),ttc:pnum(P["Montant TTC (XPF)"]),wc:pnum(P["Puissance (Wc)"]),devis:dv}; }catch(e){ return {id:row.cpv,err:(e&&e.message)||"erreur"}; } }
@@ -5161,7 +5165,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1945;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1946;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5433,5 +5437,58 @@ renderList();
 .day h3 .td{background:var(--ac)}
 .home .tiles{grid-auto-rows:1fr}
 .home .tiles>.tile:last-child:nth-child(odd){grid-column:auto}
+
+/* ===== Gestion comptabilité — rentabilité (écran 1946) ===== */
+.cp-done{--mc:var(--ok);--ms:var(--ok-soft)}
+.cp-warn{--mc:#B97A00;--ms:#FFF1C9}
+.cp-bad{--mc:var(--ko);--ms:var(--ko-soft)}
+.cp-draft{--mc:var(--muted);--ms:var(--bg)}
+[data-theme="dark"] .cp-warn{--mc:#F0C966;--ms:#3A2F12}
+.cpk{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:10px;margin:0 0 18px}
+@media(max-width:640px){.cpk{grid-template-columns:1fr 1fr}.cpk b{font-size:18px}.cpk .cpk-m b{font-size:26px}}
+.cpk div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:4px;min-width:0}
+.cpk span{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cpk b{font-family:var(--f-title);font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cpk .cpk-m{background:var(--ms);border-color:transparent}
+.cpk .cpk-m b{font-size:28px;color:var(--mc)}
+.cpk .cpk-m span{color:var(--mc)}
+.cp-h{margin:0 2px 10px;font-family:var(--f-title);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.icard.cpc{padding:16px 18px;gap:8px;border-left:5px solid var(--mc)}
+.icard.cpc .top{align-items:center}
+.icard.cpc .c{font-family:var(--f-title);font-size:17px;font-weight:700;line-height:1.25}
+.icard.cpc .cp-pct{flex:none;font-family:var(--f-title);font-size:15px;font-weight:700;padding:5px 12px;border-radius:99px;background:var(--ms);color:var(--mc);white-space:nowrap}
+.icard.cpc .m{font-size:13.5px}
+.cpg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.cpg div{background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cpg span{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.cpg b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpg .mg b{color:var(--mc)}
+@media(max-width:420px){.cpg b{font-size:14px}.cpg div{padding:9px 9px}}
+.cpbar{display:block;height:8px;border-radius:99px;background:var(--ms);overflow:hidden;margin-top:2px}
+.cp-draft .cpbar{background:var(--line)}
+.cpbar u{display:block;height:100%;border-radius:99px;background:var(--mc)}
+.cpbar-l{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.cpw{display:flex;gap:8px;align-items:flex-start;margin-top:4px;padding:9px 12px;border-radius:12px;background:#FFF4E0;color:#8A4B00;font-size:13px;line-height:1.35}
+[data-theme="dark"] .cpw{background:#33240F;color:#F3B56A}
+.cpw b{font-weight:700;white-space:nowrap}
+.wrap.cped .crumb button{width:auto;height:auto;min-height:44px;padding:0 14px 0 8px;border-radius:999px}
+.wrap.cped .crumb button span{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+.wrap.cped .crumb .sec{font-size:13px;color:var(--muted)}
+
+/* ===== chaque catégorie garde sa couleur partout (boutons, pastilles, icônes) — écran 1946 ===== */
+body[data-g="maintenance"]{--or:#2563A8;--or-ink:#2563A8;--or-soft:#E2ECF8}
+body[data-g="logistique"]{--or:#1E8A5F;--or-ink:#1E8A5F;--or-soft:#DFF3E9}
+body[data-g="commun"]{--or:#6D4FC4;--or-ink:#6D4FC4;--or-soft:#ECE7FA}
+body[data-g="bet"]{--or:#0E8496;--or-ink:#0E8496;--or-soft:#DCF1F4}
+body[data-g="compta"]{--or:#A8478C;--or-ink:#A8478C;--or-soft:#F6E5F0}
+body[data-g="admin"]{--or:#4B5563;--or-ink:#4B5563;--or-soft:#E8EAED}
+body[data-g="compte"]{--or:#6B7280;--or-ink:#6B7280;--or-soft:#EDEEF0}
+[data-theme="dark"] body[data-g="maintenance"]{--or:#2F6FBF;--or-ink:#74ABEA;--or-soft:#1A2B40}
+[data-theme="dark"] body[data-g="logistique"]{--or:#1B7F57;--or-ink:#52C795;--or-soft:#173527}
+[data-theme="dark"] body[data-g="commun"]{--or:#6D4FC4;--or-ink:#AC9AF2;--or-soft:#2A2345}
+[data-theme="dark"] body[data-g="bet"]{--or:#0C7A8B;--or-ink:#55C6D6;--or-soft:#12333A}
+[data-theme="dark"] body[data-g="compta"]{--or:#A8478C;--or-ink:#E08FC8;--or-soft:#3B1E33}
+[data-theme="dark"] body[data-g="admin"]{--or:#5B6676;--or-ink:#B3BAC4;--or-soft:#2B2F35}
+[data-theme="dark"] body[data-g="compte"]{--or:#6B7280;--or-ink:#A9AFB8;--or-soft:#2B2D31}
 </style>
 </body></html>
