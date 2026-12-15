@@ -2481,7 +2481,9 @@ function cpTok(v){ return String(v||"").toLowerCase().normalize("NFD").replace(/
 function cpNear(pr,ref,des){ if(!pr||!pr.all) return null; const r=cpNk(ref); const ap=e=>Object.assign({},e.it,{approx:true});
   if(r){ const z=cpZ(r); let e=pr.all.find(x=>x.k&&x.z===z); if(e) return ap(e);
     const c=cpCore(r); if(c.length>=5){ e=pr.all.find(x=>x.c===c); if(e) return ap(e); }
-    if(r.length>=8){ e=pr.all.find(x=>{ if(!x.k||x.k.length!==r.length) return false; let d=0; for(let i=0;i<r.length;i++){ if(x.k[i]!==r[i]&&++d>1) return false; } return d===1; }); if(e) return ap(e); } }
+    if(r.length>=8){ e=pr.all.find(x=>{ if(!x.k||x.k.length!==r.length) return false; let d=0; for(let i=0;i<r.length;i++){ if(x.k[i]!==r[i]&&++d>1) return false; } return d===1; }); if(e) return ap(e); }
+    /* référence de la fiche contenue dans une référence plus longue du catalogue (MONO 50A dans ECR-CONEXTYPE-5-ACMONO50A) */
+    if(r.length>=6){ const c2=pr.all.filter(x=>x.k&&x.k.length>r.length&&x.k.includes(r)).sort((a,b)=>a.k.length-b.k.length); if(c2.length) return ap(c2[0]); } }
   const t=cpTok(des); if(t.length>=3){ let best=null,bs=0; pr.all.forEach(x=>{ if(!x.tk.length) return; const set=new Set(x.tk); let m=0; t.forEach(w=>{ if(set.has(w)) m++; }); const sc=m/t.length; if(m>=3&&sc>bs){ bs=sc; best=x; } }); if(best&&bs>=0.75) return ap(best); }
   return null; }
 const cpTechList=t=>String(t||"").split(/\s*(?:,|;|\/|&|\+|\bet\b)\s*/i).map(x=>x.trim()).filter(x=>x.length>1);
@@ -5178,7 +5180,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1950;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1951;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
