@@ -2464,7 +2464,7 @@ function cpRow(pg){ const P=pg.properties||{}; let d={}; try{ d=JSON.parse(ptxt(
 async function cpPrices(force){
   if(CP.prices&&!force&&Date.now()-CP.pricesAt<10*60e3) return CP.prices;
   const rows=await dsQueryAll(PRODUITS_DS,{filter:{and:[{property:"Actif",checkbox:{equals:true}},{property:"Suivi en stock",checkbox:{equals:true}}]}}); const bySku=new Map(), byName=new Map();
-  rows.forEach(pg=>{ const p=prodRow(pg); const pu=[p.pmp,p.last,p.cost].find(v=>v!=null&&v>0); if(pu==null) return;
+  rows.forEach(pg=>{ const p=prodRow(pg); const pu=[p.last,p.pmp,p.cost].find(v=>v!=null&&v>0) /* dernier prix d'achat mis à jour d'abord */; if(pu==null) return;
     const it={pu,name:p.name,sku:p.sku}; if(p.sku){ const k=cpNk(p.sku); bySku.set(k,it); bySku.set(k.replace(/^0+/,""),it); } if(p.name) byName.set(cpNk(p.name),it); });
   CP.prices={bySku,byName}; CP.pricesAt=Date.now(); return CP.prices; }
 const cpNk=v=>String(v||"").toLowerCase().replace(/[\s\-_.\/]+/g,"").replace(/o/g,"0").replace(/i/g,"1");
@@ -2521,7 +2521,7 @@ async function loadCompta(force){
 const CP_OBJ=40; /* objectif de marge des chantiers (%) */
 const cpCls=p=>p==null?"draft":p<0?"bad":p<CP_OBJ?"warn":"done";
 function renderCompta(){ if(CP.cur){ renderCpEdit(); return; }
-  $("#app").innerHTML=`<div class="wrap">${headerHTML("Rentabilité des chantiers","Chaque fiche travaux finalisée par les techniciens arrive ici : matériel utilisé au prix du stock (PMP), heures × techniciens, comparé au devis de la centrale (CPV).")}
+  $("#app").innerHTML=`<div class="wrap">${headerHTML("Rentabilité des chantiers","Chaque fiche travaux finalisée par les techniciens arrive ici : matériel utilisé au dernier prix d'achat, heures × techniciens, comparé au devis de la centrale (CPV).")}
     <div class="toolbar"><span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="cpRf">${ICO.refresh}<span>Actualiser</span></button></div><div id="cpRes"></div></div>`;
   $("#cpRf").onclick=()=>loadCompta(true); if(!CP.items) CP.items=lsGet("cx_compta")||null; drawCompta(); loadCompta(false); }
 function drawCompta(){ const el=$("#cpRes"); if(!el) return; const nr=notionReady(); if(nr){ el.innerHTML=notReadyHTML(nr); bindCommon(el); return; }
@@ -5166,7 +5166,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1947;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1948;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
