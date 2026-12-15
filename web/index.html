@@ -183,6 +183,27 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:
 .mday.past h3{opacity:.6}
 .ev{padding:12px 14px;display:flex;flex-direction:column;gap:5px;border-left:4px solid var(--or)}
 .ev.m{border-left-color:#2C5C9A}
+.dt-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:6px}
+.dt-top>div{background:var(--bg);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.dt-top span{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.dt-top b{font-size:15.5px;overflow-wrap:anywhere}.dt-top b.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em}
+.dt-s{border-top:1px solid var(--line);padding:2px 0}.dt-s:first-of-type{border-top:0}
+.dt-s>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 0;font-weight:700;font-size:14.5px;font-family:var(--f-title)}
+.dt-s>summary::-webkit-details-marker{display:none}.dt-s>summary::after{content:"›";margin-left:auto;font-size:20px;color:var(--muted);transform:rotate(90deg);transition:transform .15s}
+.dt-s[open]>summary::after{transform:rotate(-90deg)}.dt-s>summary small{font-weight:600;font-size:12px;color:var(--muted)}
+.dt-b{padding:0 0 10px;display:flex;flex-direction:column;gap:6px}
+.dt-r{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:5px 0;border-bottom:1px dashed var(--line)}.dt-r:last-child{border-bottom:0}
+.dt-r span{color:var(--muted);flex:0 1 48%}.dt-r b{flex:1;text-align:right;font-weight:600;overflow-wrap:anywhere}.dt-r b.sn{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.dt-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--or-ink);padding-top:6px}
+.dt-t{font-size:13.5px;margin:0}
+.dt-ch{border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:5px}
+.dt-ch>b{font-size:14.5px}.dt-ch .tg{display:flex;flex-wrap:wrap;gap:5px}.dt-ch .tg span{font-size:12px;font-weight:600;background:var(--bg);border-radius:99px;padding:2px 9px}
+.dt-ch .u{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.dt-ch .u div{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.dt-ch .u b{font-size:14.5px;color:var(--fg)}
+.dt-ck{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;padding:4px 0}
+.dt-ck i{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12.5px;font-weight:800;color:#fff;background:#2E9D5B}
+.dt-ck.ko i{background:#C8372D}.dt-ck.so i{background:#9aa0a6}.dt-ck.ko span{font-weight:700}
+.dt-w{background:#FFF4D6;border-left:4px solid #E0A100;border-radius:8px;padding:8px 10px;font-size:13.5px;color:#4a3a00}
+[data-theme="dark"] .dt-w{background:#3a3111;color:#f3e3ad}
 .ast-hero{padding:16px;border-left:5px solid #C8372D;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
 .ast-hero.next{border-left-color:var(--line)}.ast-hero.none{border-left-color:#E0A100}
 .ast-hero .k{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
@@ -1503,20 +1524,21 @@ async function cpvSync(){
   if(v.res){ const old=ptxt(P["Réseau"]); if(v.res!==old&&!(old==="Triphasé 220V"&&v.res.startsWith("Triphasé"))){ props["Réseau"]={select:{name:v.res}}; lines.push(["Réseau",old||"—",v.res]); } }
   if(v.mes&&!ext){ const old=pdate(P["Date de mise en service"]); if(!old){ props["Date de mise en service"]={date:{start:v.mes}}; lines.push(["Mise en service","—",frDate(v.mes)]); } }
   // dossier technique
-  const tdate=frDate(cur.date||new Date().toISOString().slice(0,10)); let nt=0;
+  const tdate=frDate(cur.date||new Date().toISOString().slice(0,10)); let nt=0; const FIN={}; Object.keys(TK).forEach(k=>{ FIN[k]=ptxt(P[k]); });
   for(const [k,val] of Object.entries(TK)){ if(!val||!(k in P)) continue; const old=ptxt(P[k]);
     let nw=val; if(ext&&old&&old!==val&&!old.includes(val)) nw=`— Extension du ${tdate} —\n${val}\n\n— Existant —\n${old}`;
-    if(nw!==old){ props[k]={rich_text:rtChunks(nw)}; nt++; } }
+    FIN[k]=nw; if(nw!==old){ props[k]={rich_text:rtChunks(nw)}; nt++; } }
   if("Dernier autocontrôle" in P&&cur.date&&pdate(P["Dernier autocontrôle"])!==cur.date){ props["Dernier autocontrôle"]={date:{start:cur.date}}; nt++; }
   const fid=notionPageId(); if("Fiche autocontrôle" in P&&fid){ const u="https://www.notion.so/"+String(fid).replace(/-/g,""); if((P["Fiche autocontrôle"]||{}).url!==u){ props["Fiche autocontrôle"]={url:u}; nt++; } }
   if(nt){ const parts=["Code paramétrage","Numéros de série","Chaînes PV","Communication","Mesures mise en service","Réserves / points à surveiller"].filter(k=>props[k]).map(k=>k.toLowerCase());
     lines.push(["Dossier technique","—",(parts.length?parts.join(", "):"équipements")+" + lien vers la fiche"]); }
   const et=ptxt(P["État"]); if(et!=="En service"){ props["État"]={status:{name:"En service"}}; lines.push(["État",et||"—","En service"]); }
   const name=ptxt(P["Nom de la Centrale"])||"centrale";
+  const DTF=()=>({date:cur.date||pdate(P["Dernier autocontrôle"])||"",fiche:fid?"https://www.notion.so/"+String(fid).replace(/-/g,""):(purl(P["Fiche autocontrôle"])||""),code:String(FIN["Code paramétrage"]||"").trim(),eq:FIN["Équipements installés"]||"",sn:FIN["Numéros de série"]||"",dc:FIN["Chaînes PV"]||"",com:FIN["Communication"]||"",mes:FIN["Mesures mise en service"]||"",res:FIN["Réserves / points à surveiller"]||""});
   cur.cpv={id:pg.id,name}; markDirty();
-  if(!lines.length){ toast(`Centrale « ${name} » déjà à jour.`); return; }
+  if(!lines.length){ dtWriteBody(pg.id,DTF(),true).catch(()=>{}); toast(`Centrale « ${name} » déjà à jour.`); return; }
   const ok=await confirmBox(`Mettre à jour « ${name} » ?\n`+lines.map(([k,a,b])=>`• ${k} : ${a} → ${b}`).join("\n"),"Mettre à jour"); if(!ok) return;
-  try{ await notion("PATCH","pages/"+pg.id,{properties:props}); cur.cpv.at=Date.now(); markDirty(); toast(`Centrale « ${name} » mise à jour.`);
+  try{ await notion("PATCH","pages/"+pg.id,{properties:props}); cur.cpv.at=Date.now(); markDirty(); toast(`Centrale « ${name} » mise à jour.`); dtWriteBody(pg.id,DTF(),false).catch(()=>{});
     if(fid) notion("PATCH","pages/"+fid,{properties:{"🌞 Centrale solaire":{relation:[{id:pg.id}]}}}).catch(()=>{}); }
   catch(e){ toast("Centrale non mise à jour : "+((e&&e.message)||"erreur")); }
 }
@@ -4028,9 +4050,67 @@ const isLink=t=>/https?:\/\//i.test(String(t||""));
 const dirUrl=dest=>"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest);
 function clientRow(pg){ const P=pg.properties||{};
   return {id:pg.id,url:pg.url||nurl(pg.id),name:ptxt(P["Client"])||"Client sans nom",ville:ptxt(P["Ville"]),ile:ptxt(P["Île"]),adresse:ptxt(P["Adresse"]),tel:pphone(P["Téléphone"]),centrales:prel(P["🌞 Centrales Solaires"])}; }
+/* ===== Dossier technique d'une centrale : même découpage pour l'appli et pour la page Notion ===== */
+const DT_SEC=[["eq","Équipements installés","⚙️"],["sn","Numéros de série","🔢"],["dc","Chaînes PV","☀️"],["com","Communication","📡"],["mes","Mesures mise en service","📏"],["res","Réserves / points à surveiller","⚠️"]];
+function dtOf(P){ P=P||{}; const d={date:pdate(P["Dernier autocontrôle"])||"",fiche:purl(P["Fiche autocontrôle"])||"",code:ptxt(P["Code paramétrage"]).trim()}; DT_SEC.forEach(([k,n])=>{ d[k]=ptxt(P[n]).trim(); }); return d; }
+const dtHas=d=>!!(d&&(d.code||DT_SEC.some(([k])=>d[k])));
+const dtLines=t=>String(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
+function dtKV(t,last){ return dtLines(t).map(l=>{ if(/^—.+—$/.test(l)) return {h:l.replace(/^—\s*|\s*—$/g,"")}; const i=last?l.lastIndexOf(" : "):l.indexOf(" : "); return i>0&&(last||i<70)?{k:l.slice(0,i).trim(),v:l.slice(i+3).trim()}:{t:l}; }); }
+function dtDC(t){ return dtLines(t).map(l=>{ if(/^—.+—$/.test(l)) return {h:l.replace(/^—\s*|\s*—$/g,"")}; if(!/^Cha[iî]ne\s/i.test(l)) return {t:l};
+  const p=l.split(" · ").map(x=>x.trim()).filter(Boolean), o={n:p[0],rep:"",ent:"",mod:"",um:"",ua:"",desc:[]};
+  p.slice(1).forEach(x=>{ let m; if((m=x.match(/^repère\s+(.+)/i))) o.rep=m[1]; else if((m=x.match(/^entrée\s+(.+)/i))) o.ent=m[1]; else if(/^MPPT\s/i.test(x)) o.ent=x; else if((m=x.match(/^(\d+)\s+modules?$/i))) o.mod=m[1];
+    else if((m=x.match(/^Uoc mesurée\s+(.+)/i))) o.um=m[1]; else if((m=x.match(/^attendue\s+(.+)/i))) o.ua=m[1]; else o.desc.push(x); }); o.desc=o.desc.join(" · "); return o; }); }
+function dtCom(t){ return dtLines(t).map(l=>{ if(/^—.+—$/.test(l)) return {h:l.replace(/^—\s*|\s*—$/g,"")}; const m=l.match(/^(Oui|NON|Non|Sans objet|—)\s:\s(.+)$/); if(m) return {st:/^non$/i.test(m[1])?"ko":m[1]==="Oui"?"ok":"so",q:m[2]};
+  const i=l.indexOf(" : "); return i>0&&i<40&&l.length-i<48?{k:l.slice(0,i),v:l.slice(i+3)}:{t:l}; }); }
+function dtHTML(d,o){ o=o||{}; if(!dtHas(d)) return ""; const row=(k,v,cls)=>`<div class="dt-r"><span>${esc(k)}</span><b class="${cls||""}">${esc(v)}</b></div>`;
+  const kv=(t,cls,last)=>dtKV(t,last).map(x=>x.h?`<div class="dt-h">${esc(x.h)}</div>`:x.k?row(x.k,x.v,cls):`<p class="dt-t">${esc(x.t)}</p>`).join("");
+  const sec=(k,ico,title,body,open,sub)=>`<details class="dt-s" ${open?"open":""}><summary><span aria-hidden="true">${ico}</span>${esc(title)}${sub?` <small>${esc(sub)}</small>`:""}</summary><div class="dt-b">${body}</div></details>`;
+  let h=`<div class="dt-top">${d.date?`<div><span>Dernier autocontrôle</span><b>${esc(frDate(d.date))}</b></div>`:""}${d.code?`<div><span>Code de paramétrage</span><b class="code">${esc(d.code)}</b></div>`:""}</div>`;
+  if(d.eq) h+=sec("eq","⚙️","Équipements installés",kv(d.eq),true);
+  if(d.sn) h+=sec("sn","🔢","Numéros de série",kv(d.sn.replace(/^N° série\s+(.)/gim,(m,c)=>c.toUpperCase()),"sn"),true);
+  if(d.dc){ const L=dtDC(d.dc); h+=sec("dc","☀️","Chaînes PV",L.map(x=>x.h?`<div class="dt-h">${esc(x.h)}</div>`:x.t?`<p class="dt-t">${esc(x.t)}</p>`:`<div class="dt-ch"><b>${esc(x.n)}</b><div class="tg">${[x.rep?"Repère "+x.rep:"",x.desc,x.ent?(/^MPPT/i.test(x.ent)?x.ent:"Entrée "+x.ent):""].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join("")}</div>
+      ${x.mod||x.um||x.ua?`<div class="u">${[["Modules",x.mod],["Uoc mesurée",x.um],["Uoc attendue",x.ua]].map(([a,b])=>`<div>${a}<b>${esc(b||"—")}</b></div>`).join("")}</div>`:""}</div>`).join(""),true,L.filter(x=>x.n).length>1?L.filter(x=>x.n).length+" chaînes":""); }
+  if(d.com){ const L=dtCom(d.com), n=s=>L.filter(x=>x.st===s).length; const sub=[n("ok")?n("ok")+" conforme"+(n("ok")>1?"s":""):"",n("ko")?n("ko")+" NON":"",n("so")?n("so")+" sans objet":""].filter(Boolean).join(" · ");
+    h+=sec("com","📡","Communication",L.map(x=>x.h?`<div class="dt-h">${esc(x.h)}</div>`:x.st?`<div class="dt-ck ${x.st}"><i>${x.st==="ok"?"✓":x.st==="ko"?"✕":"–"}</i><span>${esc(x.q)}</span></div>`:x.k?row(x.k,x.v):`<p class="dt-t">${esc(x.t)}</p>`).join(""),n("ko")>0||!L.some(x=>x.st),sub); }
+  if(d.mes) h+=sec("mes","📏","Mesures de mise en service",kv(d.mes,"",true),false);
+  if(d.res) h+=sec("res","⚠️","Réserves / points à surveiller",dtLines(d.res).map(l=>/^—.+—$/.test(l)?`<div class="dt-h">${esc(l.replace(/^—\s*|\s*—$/g,""))}</div>`:`<div class="dt-w">${esc(l.replace(/^⚠\s*/,""))}</div>`).join(""),true);
+  if(d.fiche&&o.link) h+=`<div class="acts" style="display:flex;margin-top:8px"><button class="btn btn-ghost btn-sm" data-url="${esc(d.fiche)}">Ouvrir la fiche autocontrôle dans Notion</button></div>`;
+  return h; }
+/* ---- même contenu, en blocs Notion, pour le corps de la page de la centrale ---- */
+function dtBlocks(d){ if(!dtHas(d)) return [];
+  const T=(t,o)=>{ o=o||{}; const x={type:"text",text:{content:String(t==null?"":t).slice(0,1900)}}; if(o.link) x.text.link={url:o.link}; const a={}; if(o.b) a.bold=true; if(o.i) a.italic=true; if(o.code) a.code=true; if(o.c) a.color=o.c; if(Object.keys(a).length) x.annotations=a; return x; };
+  const cell=c=>Array.isArray(c)?c:[T(c)], rowB=cs=>({object:"block",type:"table_row",table_row:{cells:cs.map(cell)}});
+  const table=(rows,w,colH,rowH)=>({object:"block",type:"table",table:{table_width:w,has_column_header:!!colH,has_row_header:!!rowH,children:rows.slice(0,99).map(r=>rowB(r.concat(Array(w).fill("")).slice(0,w)))}});
+  const H=(n,t)=>({object:"block",type:"heading_"+n,["heading_"+n]:{rich_text:[T(t)]}}), para=(t,o)=>({object:"block",type:"paragraph",paragraph:{rich_text:[T(t,o)]}});
+  const call=(rt,ico,color)=>({object:"block",type:"callout",callout:{rich_text:rt,icon:{type:"emoji",emoji:ico},color:color||"gray_background"}});
+  const B=[H(2,"🛠 Dossier technique")];
+  const top=[]; const add=(l,v,o)=>{ if(!v) return; if(top.length) top.push(T("   ·   ",{c:"gray"})); top.push(T(l+" : ",{c:"gray"})); top.push(T(v,o)); };
+  add("Dernier autocontrôle",d.date?frDate(d.date):"",{b:true}); add("Code de paramétrage",d.code,{code:true}); if(d.fiche){ if(top.length) top.push(T("   ·   ",{c:"gray"})); top.push(T("Ouvrir la fiche autocontrôle",{link:d.fiche})); }
+  if(top.length) B.push(call(top,"📋","gray_background"));
+  const kvTable=(t,last,strip)=>{ const L=dtKV(t,last); const rows=L.filter(x=>x.h||x.k).map(x=>x.h?[[T(x.h,{b:true,c:"orange"})],""]:[strip?x.k.replace(strip,""):x.k,[T(x.v,{b:true})]]); const out=[]; L.filter(x=>x.t).forEach(x=>out.push(para(x.t,{i:true,c:"gray"}))); if(rows.length) out.push(table(rows,2,false,true)); return out; };
+  if(d.eq){ B.push(H(3,"⚙️ Équipements installés")); B.push(...kvTable(d.eq)); }
+  if(d.sn){ B.push(H(3,"🔢 Numéros de série")); const L=dtKV(d.sn); const rows=L.filter(x=>x.h||x.k).map(x=>x.h?[[T(x.h,{b:true,c:"orange"})],""]:[x.k.replace(/^N° série\s+/i,"").replace(/^./,c=>c.toUpperCase()),[T(x.v,{code:true})]]); L.filter(x=>x.t).forEach(x=>B.push(para(x.t))); if(rows.length) B.push(table([["Équipement","N° de série"]].concat(rows),2,true,true)); }
+  if(d.dc){ B.push(H(3,"☀️ Chaînes PV")); const L=dtDC(d.dc); const rows=L.filter(x=>x.n||x.h).map(x=>x.h?[[T(x.h,{b:true,c:"orange"})]]:[[T(x.n,{b:true})],x.rep,x.desc,x.ent,x.mod,x.um,x.ua]); L.filter(x=>x.t).forEach(x=>B.push(para(x.t)));
+    if(rows.length) B.push(table([["Chaîne","Repère","Orientation / zone","Entrée","Modules","Uoc mesurée","Uoc attendue"]].concat(rows),7,true,true)); }
+  if(d.com){ B.push(H(3,"📡 Communication")); const L=dtCom(d.com); const lab={ok:"✅ Oui",ko:"❌ NON",so:"➖ Sans objet"};
+    const rows=L.filter(x=>x.st||x.k||x.h).map(x=>x.h?[[T(x.h,{b:true,c:"orange"})],""]:x.st?[[T(lab[x.st],x.st==="ko"?{b:true,c:"red"}:{})],[T(x.q,x.st==="ko"?{b:true}:{})]]:[[T(x.k,{c:"gray"})],[T(x.v,{b:true})]]);
+    L.filter(x=>x.t).forEach(x=>B.push(call([T(x.t)],"📡","blue_background"))); if(rows.length) B.push(table([["Résultat","Contrôle"]].concat(rows),2,true,false)); }
+  if(d.mes){ B.push(H(3,"📏 Mesures de mise en service")); B.push(...kvTable(d.mes,true)); }
+  if(d.res){ B.push(H(3,"⚠️ Réserves / points à surveiller")); dtLines(d.res).forEach(l=>{ if(/^—.+—$/.test(l)) B.push(para(l.replace(/^—\s*|\s*—$/g,""),{b:true,c:"orange"})); else B.push(call([T(l.replace(/^⚠\s*/,""))],/^⚠/.test(l)?"⚠️":"📝","yellow_background")); }); }
+  B.push({object:"block",type:"divider",divider:{}}); return B; }
+/* remplace (ou ajoute) la section « Dossier technique » dans le corps de la page ; ne touche à rien d'autre */
+async function dtWriteBody(pid,d,onlyIfMissing){ const blocks=dtBlocks(d); if(!blocks.length) return false;
+  let all=[],c=null; do{ const j=await notion("GET","blocks/"+pid+"/children?page_size=100"+(c?"&start_cursor="+c:"")); all=all.concat(j.results||[]); c=j.has_more?j.next_cursor:null; }while(c&&all.length<500);
+  const txt=b=>(((b[b.type]||{}).rich_text)||[]).map(t=>t.plain_text||"").join("");
+  const i0=all.findIndex(b=>b.type==="heading_2"&&/Dossier technique/i.test(txt(b))); if(i0>=0&&onlyIfMissing) return false;
+  const body={children:blocks};
+  if(i0>=0){ let i1=i0; for(let i=i0+1;i<all.length;i++){ if(all[i].type==="heading_1"||all[i].type==="heading_2"||all[i].type==="child_page"||all[i].type==="child_database") break; i1=i; if(all[i].type==="divider") break; }
+    if(i0>0) body.after=all[i0-1].id;
+    for(const b of all.slice(i0,i1+1)){ try{ await notion("DELETE","blocks/"+b.id); }catch(e){} } }
+  await notion("PATCH","blocks/"+pid+"/children",body); return true; }
 function centraleRow(pg){ const P=pg.properties||{};
   return {id:pg.id,url:pg.url||nurl(pg.id),name:ptxt(P["Nom de la Centrale"])||"Centrale sans nom",ville:ptxt(P["Commune"]),ile:ptxt(P["Île"]),adresse:ptxt(P["Adresse géographique"]),gps:purl(P["Point GPS"]),kwc:pnum(P["Puissance (Wc)"]),etat:ptxt(P["État"]),clients:prel(P["Client"]),
-    stock:ptxt(P["Stockage (kWh)"]),optim:pnum(P["Nombre d'optimiseurs"]),backup:ptxt(P["Smartguards/ BackupBox"]),reseau:ptxt(P["Réseau"]),pack:ptxt(P["Pack"]),mes:pdate(P["Date de mise en service"]),diff:pmulti(P["Difficultés particulière"]),notes:ptxt(P["Notes"])}; }
+    stock:ptxt(P["Stockage (kWh)"]),optim:pnum(P["Nombre d'optimiseurs"]),backup:ptxt(P["Smartguards/ BackupBox"]),reseau:ptxt(P["Réseau"]),pack:ptxt(P["Pack"]),mes:pdate(P["Date de mise en service"]),diff:pmulti(P["Difficultés particulière"]),notes:ptxt(P["Notes"]),dt:dtOf(P)}; }
 const MI_DB="22c6c1f928ca809da859c3dedf0b293b";      // Matériels Installés
 const PANNES_DB="22e6c1f928ca80e58201c825415a5a5d";  // Pannes Installations Photovoltaïques
 const clientNames=lsGet("cx_cnames")||{};
@@ -4153,6 +4233,7 @@ function openCpv(x){
       <div class="card sec"><h3>Contact</h3><div id="cpCt"><span class="vmsg" style="padding:12px">Chargement…</span></div></div>
       <div class="card sec"><h3>Résumé de l'installation</h3>${kv.length?`<div class="dl">${kv.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>`:`<span class="m">Pas d'informations techniques dans Notion.</span>`}
         ${x.notes?`<p style="margin:4px 0 0;font-size:13.5px">${esc(x.notes)}</p>`:""}</div>
+      <div class="card sec" id="cpDtC" ${dtHas(x.dt)?"":"hidden"}><h3>Dossier technique</h3><div id="cpDt">${dtHTML(x.dt)}</div></div>
       <div class="card sec"><h3>Matériel installé</h3><div id="cpEq"><span class="vmsg" style="padding:12px">Chargement…</span></div></div>
       <div class="card sec"><h3>Historique</h3><div id="cpHist"><span class="vmsg" style="padding:12px">Chargement…</span></div></div>
     </div></div>`;
@@ -4163,6 +4244,8 @@ function openCpv(x){
   bindCommon(m);
   const nr=notionReady();
   if(nr){ m.querySelector("#cpEq").innerHTML=m.querySelector("#cpHist").innerHTML=`<span class="m">${esc(nr==="no_token"?"Clé Notion non configurée.":nr)}</span>`; return; }
+  // dossier technique : toujours relu dans Notion à l'ouverture (la liste peut dater)
+  notion("GET","pages/"+x.id).then(pg=>{ if(!alive()) return; const d=dtOf(pg.properties); x.dt=d; const c=m.querySelector("#cpDtC"); if(!c) return; c.hidden=!dtHas(d); m.querySelector("#cpDt").innerHTML=dtHTML(d); bindCommon(c); }).catch(()=>{});
   // client(s) : nom, référent, téléphone + Appeler
   const cids=x.clients||[];
   const ctEl=()=>m.querySelector("#cpCt");
@@ -5077,7 +5160,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1943;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1944;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
