@@ -2205,7 +2205,7 @@ function renderHome(){
         <span class="tx"><b>${l}</b><small>${d}</small></span>
         ${soon?`<span class="tag">Bientôt</span>`:lk?`<span class="lkb" aria-label="Accès protégé">${ICO.lock}</span>`:`<span class="go">${ICO.chev}</span>`}
       </button>`; }).join("")}</div>
-    ${SESSION?`<div class="whoami"><span>Connecté : <b>${esc(who)}</b></span></div>`:`<div class="whoami"><span>Sans compte</span><button id="wIn">Se connecter</button></div>`}
+    ${SESSION?`<div class="whoami"><span>Connecté : <b>${esc(who)}</b></span><button id="wOut" type="button">Se déconnecter</button></div>`:`<div class="whoami"><span>Sans compte</span><button id="wIn">Se connecter</button></div>`}
   </div>`;
   homeTodo(); homeAst(); if(SESSION) loadAst(false);
   $("#app").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>openGroup(b.dataset.go));
@@ -5215,7 +5215,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1953;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1954;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5557,5 +5557,8 @@ body[data-g="compte"]{--or:#6B7280;--or-ink:#6B7280;--or-soft:#EDEEF0}
 .cpbil-t>div.h{border-top:0;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .cpbil-t span:nth-child(2),.cpbil-t span:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cpbil-t small{color:var(--muted)}
+.home .whoami{flex-wrap:wrap;gap:10px 14px}
+.home .whoami #wOut{min-height:44px;padding:0 18px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:var(--fg);font-family:var(--f-title);font-weight:700;font-size:14px;box-shadow:var(--sh)}
+.home .whoami #wOut:hover,.home .whoami #wOut:focus-visible{border-color:var(--ko);color:var(--ko);outline:0}
 </style>
 </body></html>
