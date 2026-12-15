@@ -3608,7 +3608,8 @@ function drawValider(){ const el=$("#vaRes"); if(!el) return; const L=VAL.items|
       ${pchkb(P["Curative à prévoir"])?`<div class="va-w">⚠ ${esc(ptxt(P["Nature à prévoir"])||"Points non conformes signalés")}</div>`:""}
       ${com?`<div class="va-m">Commentaire : ${esc(com)}</div>`:""}
       ${st==="Validé"?`<div class="va-m">Validée par <b>${esc(ptxt(P["Validé par"])||"—")}</b>${pdate(P["Validé le"])?" le "+esc(frDate(pdate(P["Validé le"]))):""}</div>`:""}
-      <div class="va-b">${pdf&&pdf.url?`<button class="btn btn-ghost btn-sm" data-vpdf="${i}">Voir la fiche (PDF)</button>`:""}${visa&&visa.url?`<button class="btn btn-ghost btn-sm" data-vvisa="${i}">Voir le visa</button>`:""}<button class="btn btn-ghost btn-sm" data-vpg="${i}">Ouvrir dans Notion</button>${st!=="Validé"?`<button class="btn btn-or btn-sm" data-vok="${i}">Valider et signer</button>`:""}${(P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length)&&st!=="Validé"?`<button class="btn btn-ghost btn-sm" data-vedit="${i}">Ouvrir / corriger la fiche</button>`:""}</div></div>`; }).join("");
+      <div class="va-b">${pdf&&pdf.url?`<button class="btn btn-ghost btn-sm" data-vpdf="${i}">Voir la fiche (PDF)</button>`:""}${visa&&visa.url?`<button class="btn btn-ghost btn-sm" data-vvisa="${i}">Voir le visa</button>`:""}<button class="btn btn-ghost btn-sm" data-vpg="${i}">Ouvrir dans Notion</button>${st!=="Validé"?`<button class="btn btn-or btn-sm" data-vok="${i}">Valider et signer</button>`:""}${(P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length)&&st!=="Validé"?`<button class="btn btn-ghost btn-sm" data-vedit="${i}">Ouvrir / corriger la fiche</button>`:""}${(P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length)&&st==="Validé"&&!VAL.m?`<button class="btn btn-ghost btn-sm" data-vre="${i}">Mettre ma signature sur la fiche</button>`:""}</div></div>`; }).join("");
+  el.querySelectorAll("[data-vre]").forEach(b=>b.onclick=()=>valModal(L[+b.dataset.vre],true));
   const get=b=>L[+b.dataset.vpdf||+b.dataset.vvisa||+b.dataset.vpg||+b.dataset.vok||0];
   el.querySelectorAll("[data-vpdf]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vpdf].properties||{})["PDF du rapport"])[0]; if(f) openUrl(f.url); });
   el.querySelectorAll("[data-vvisa]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vvisa].properties||{})[VAL_VISA()])[0]; if(f) openUrl(f.url); });
@@ -3624,7 +3625,7 @@ function valPad(cv){ const r=cv.getBoundingClientRect(); const dpr=window.device
   st.clear=()=>{ x.save(); x.setTransform(1,0,0,1,0,0); x.fillStyle="#fff"; x.fillRect(0,0,cv.width,cv.height); x.restore(); st.drawn=false; };
   st.img=()=>{ const o=document.createElement("canvas"); o.width=480; o.height=Math.round(480*r.height/r.width); const ox=o.getContext("2d"); ox.fillStyle="#fff"; ox.fillRect(0,0,o.width,o.height); ox.drawImage(cv,0,0,o.width,o.height); return o.toDataURL("image/jpeg",0.75); };
   return st; }
-function valModal(pg){ const P=pg.properties||{}; const me=SESSION?(SESSION.nom||SESSION.login):"";
+function valModal(pg,re){ const P=pg.properties||{}; const me=SESSION?(SESSION.nom||SESSION.login):"";
   const m=document.createElement("div"); m.className="modal";
   m.innerHTML=`<div class="box wide"><h3 style="margin:0 0 4px;font-family:var(--f-title)">Validation de la fiche</h3><p class="m" style="font-size:13px;color:var(--muted);margin:0 0 10px">${esc(ptxt(P["Rapport"])||"")}</p>
     <label class="f">${VAL_ROLE()}<input id="vaN" value="${esc(me)}" autocomplete="name"></label>
@@ -3642,14 +3643,33 @@ function valModal(pg){ const P=pg.properties||{}; const me=SESSION?(SESSION.nom|
     if(!nom){ toast("Indiquez le nom du "+VAL_ROLE().toLowerCase()+"."); return; } if(!pad||!pad.drawn){ toast("La signature du "+VAL_ROLE().toLowerCase()+" est obligatoire."); return; }
     const b=m.querySelector("#vaOk"); b.disabled=true; b.textContent="Envoi…";
     try{ const now=new Date(), day=ymd(now); const sig=pad.img();
-      const props={"Statut":{select:{name:"Validé"}},"Validé le":{date:{start:day}},"Validé par":rt(nom+" — "+VAL_ROLE()),"Commentaire validation":rt(c)};
-      try{ const b64=await valVisaPdf(pg,nom,c,sig,now); const fname="Visa_"+String(ptxt(P["Rapport"])||"fiche").replace(/[^A-Za-z0-9]+/g,"_").slice(0,40)+".pdf";
+      const props=re?{}:{"Statut":{select:{name:"Validé"}},"Validé le":{date:{start:day}},"Validé par":rt(nom+" — "+VAL_ROLE()),"Commentaire validation":rt(c)};
+      /* signature du valideur directement dans le cadre « Responsable technique » du PDF de la fiche ; visa séparé seulement en secours */
+      let onFiche=false, why="";
+      if(!VAL.m){ try{ const r0=await valSignFiche(pg,nom,sig,day); if(r0&&r0.id){ props["PDF du rapport"]={files:[{type:"file_upload",file_upload:{id:r0.id},name:r0.name}]}; onFiche=true; } else why=(r0&&r0.why)||"contenu de la fiche indisponible"; }catch(e){ why=(e&&e.message)||"erreur"; console.warn("signature fiche",e); } }
+      if(re&&!onFiche) throw {message:"signature non mise sur la fiche ("+why+")"};
+      if(!onFiche) try{ const b64=await valVisaPdf(pg,nom,c,sig,now); const fname="Visa_"+String(ptxt(P["Rapport"])||"fiche").replace(/[^A-Za-z0-9]+/g,"_").slice(0,40)+".pdf";
         const r=await nativeCall("notionUpload",b64,fname,"application/pdf"); let j=null; try{ j=JSON.parse(r.text); }catch(e){}
         if(r.status===200&&j&&j.id) props[VAL_VISA()]={files:[{type:"file_upload",file_upload:{id:j.id},name:fname}]}; }
       catch(e){ console.warn("visa pdf",e); }
       await notion("PATCH","pages/"+pg.id,{properties:props}); m.remove();
-      toast(props[VAL_VISA()]?(VAL.m?"Rapport validé et signé.":"Fiche validée et signée."):(VAL.m?"Rapport validé (visa PDF non joint).":"Fiche validée (visa PDF non joint).")); loadValider(); }
+      toast(onFiche?(re?"Votre signature est maintenant sur la fiche.":"Fiche validée : votre signature est sur la fiche."):(props[VAL_VISA()]?(VAL.m?"Rapport validé et signé.":"Fiche validée, visa à part ("+why+")."):(VAL.m?"Rapport validé (visa PDF non joint).":"Fiche validée (visa PDF non joint)."))); loadValider(); }
     catch(e){ b.disabled=false; b.textContent="Valider et signer"; toast("Échec : "+((e&&e.message)||"erreur")); } }; }
+async function valSignFiche(pg,nom,sigImg,day){
+  const d=await shReadData(pg); if(!d) return {why:"ancienne fiche sans contenu enregistré"};
+  if(!window.jspdf) return {why:"générateur PDF non chargé"};
+  if(d.sig&&d.sig.tech&&d.sig.tech.name&&!d.sig.tech.img) return {why:"signature du technicien absente des données"};
+  await ensurePdfFonts(); const blocks=await shBlocks(pg.id); const Q=pg.properties||{}; const met=ptxt(Q["Métier"])==="Pose"?"pose":"elec";
+  const f=Object.assign(blankFiche(),JSON.parse(JSON.stringify(d)),{met}); f.sig=Object.assign({tech:{name:"",date:"",img:""}},f.sig||{}); f.sig.resp={name:nom,date:day,img:sigImg};
+  const ph={}; let miss=0;
+  for(const [slot,arr] of Object.entries(f.photoIdx||{})) for(const x of (arr||[])){ const dd=blocks[x.id]?await frcFetchImg(blocks[x.id]).catch(()=>null):null; if(dd) ph[x.id]={slot,cap:x.cap,data:dd,pending:false}; else miss++; }
+  if(miss) return {why:miss+" photo(s) de la fiche non récupérée(s)"};
+  const sv=[cur,curId,photos]; let b64="",name="";
+  try{ cur=f; photos=ph; b64=ab2b64(buildPDF().output("arraybuffer")); name=pdfName(); }
+  finally{ cur=sv[0]; curId=sv[1]; photos=sv[2]; }
+  const r=await nativeCall("notionUpload",b64,name,"application/pdf"); let j=null; try{ j=JSON.parse(r.text); }catch(e){}
+  if(r.status!==200||!j||!j.id) return {why:"envoi du PDF impossible"};
+  return {id:j.id,name}; }
 async function valVisaPdf(pg,nom,com,sig,now){ if(!window.jspdf) throw {message:"générateur PDF non chargé"}; await ensurePdfFonts();
   const P=pg.properties||{}; const {jsPDF}=window.jspdf; const d=new jsPDF({unit:"mm",format:"a4"});
   const HASF=PDF_FONTS&&PDF_FONTS.length===4; if(HASF) PDF_FONTS.forEach(([f,fam,st,b])=>{ d.addFileToVFS(f,b); d.addFont(f,fam,st); });
@@ -5180,7 +5200,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1951;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1952;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
