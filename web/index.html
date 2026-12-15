@@ -2518,7 +2518,8 @@ async function loadCompta(force){
   try{ const all=await queryAll(COMPTA_DB,undefined); CP.items=all.map(cpRow).sort((a,b)=>String(b.date).localeCompare(String(a.date))); CP.err=""; lsSet("cx_compta",CP.items); }
   catch(e){ CP.err=e&&e.code==="http_404"?"Base « 💶 Gestion comptabilité - Chantiers » non connectée à l'intégration CONEXUN dans Notion.":((e&&e.message)||"Erreur Notion"); if(!CP.items) CP.items=lsGet("cx_compta")||null; }
   CP.at=Date.now(); CP.loading=false; drawCompta(); }
-const cpCls=p=>p==null?"draft":p<0?"bad":p<15?"warn":"done";
+const CP_OBJ=40; /* objectif de marge des chantiers (%) */
+const cpCls=p=>p==null?"draft":p<0?"bad":p<CP_OBJ?"warn":"done";
 function renderCompta(){ if(CP.cur){ renderCpEdit(); return; }
   $("#app").innerHTML=`<div class="wrap">${headerHTML("Rentabilité des chantiers","Chaque fiche travaux finalisée par les techniciens arrive ici : matériel utilisé au prix du stock (PMP), heures × techniciens, comparé au devis de la centrale (CPV).")}
     <div class="toolbar"><span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="cpRf">${ICO.refresh}<span>Actualiser</span></button></div><div id="cpRes"></div></div>`;
@@ -2528,7 +2529,7 @@ function drawCompta(){ const el=$("#cpRes"); if(!el) return; const nr=notionRead
   const it=CP.items; const ok=it.filter(x=>x.ht!=null); const sHT=ok.reduce((a,x)=>a+x.ht,0), sTot=ok.reduce((a,x)=>a+(x.tot||0),0);
   let h=CP.err?`<div class="card empty" style="margin-bottom:10px">${esc(CP.err)} - dernières données affichées.</div>`:"";
   const mMoy=sHT?(sHT-sTot)/sHT*100:null;
-  h+=`<div class="cpk"><div class="cpk-m cp-${cpCls(mMoy)}"><span>Marge moyenne</span><b>${cpPct(mMoy)}</b></div><div><span>Chantiers</span><b>${it.length}</b></div><div><span>Devis HT</span><b>${fmtF(sHT)}</b></div><div><span>Coûts</span><b>${fmtF(sTot)}</b></div></div>`;
+  h+=`<div class="cpk"><div class="cpk-m cp-${cpCls(mMoy)}"><span>Marge moyenne</span><b>${cpPct(mMoy)}</b><small>Objectif ${CP_OBJ} %${mMoy==null?"":mMoy>=CP_OBJ?" · atteint":" · il manque "+cpPct(CP_OBJ-mMoy).replace(" %"," points")}</small></div><div><span>Chantiers</span><b>${it.length}</b></div><div><span>Devis HT</span><b>${fmtF(sHT)}</b></div><div><span>Coûts</span><b>${fmtF(sTot)}</b></div></div>`;
   if(it.length) h+=`<h2 class="cp-h">Chantiers</h2>`;
   if(!it.length) h+=`<div class="card empty"><b>Aucun chantier</b>Les chantiers apparaissent ici dès qu'un technicien finalise une fiche travaux.</div>`;
   h+=`<div class="list">${it.map((x,ix)=>{ const warn=[!x.cpv?"CPV à choisir":"",x.ttc==null?"montant du devis manquant":"",x.nop?x.nop+" article(s) sans prix":"",x.tva==null?"TVA du devis à confirmer":""].filter(Boolean);
@@ -2536,7 +2537,7 @@ function drawCompta(){ const el=$("#cpRes"); if(!el) return; const nr=notionRead
     return `<div class="card icard tap cpc cp-${cpCls(x.pct)}" data-cp="${ix}" role="button" tabindex="0"><div class="top"><span class="c">${esc(x.name)}</span><span class="cp-pct">${x.pct!=null?cpPct(x.pct):"Marge à calculer"}</span></div>
       <span class="m">${[x.date?frDate(x.date):"",x.jours?x.jours+" j × "+(x.techs||0)+" tech."+(x.th?" · "+fmtF(x.th)+"/h":""):"",x.statut].filter(Boolean).map(esc).join(" · ")}</span>
       <div class="cpg"><div><span>Devis HT</span><b>${fmtF(x.ht)}</b></div><div><span>Coût</span><b>${fmtF(x.tot)}</b></div><div class="mg"><span>Marge</span><b>${fmtF(x.marge)}</b></div></div>
-      ${part!=null?`<i class="cpbar"><u style="width:${part}%"></u></i><span class="cpbar-l"><span>Coûts : ${Math.round(x.tot/x.ht*100)} % du devis</span></span>`:""}
+      ${part!=null?`<i class="cpbar"><u style="width:${part}%"></u><em style="left:${100-CP_OBJ}%"></em></i><span class="cpbar-l"><span>Coûts : ${Math.round(x.tot/x.ht*100)} % du devis</span><span>Objectif : marge ${CP_OBJ} % (coûts ≤ ${100-CP_OBJ} %)</span></span>`:""}
       ${warn.length?`<span class="cpw"><b>À compléter</b><span>${esc(warn.join(" · "))}</span></span>`:""}</div>`; }).join("")}</div>`;
   el.innerHTML=h; el.querySelectorAll("[data-cp]").forEach(c=>c.onclick=()=>{ CP.cur=JSON.parse(JSON.stringify(CP.items[+c.dataset.cp])); renderCpEdit(); window.scrollTo(0,0); }); }
 async function cpLoadCpv(row){ if(!row.cpv) return null; try{ const pg=await notion("GET","pages/"+row.cpv); const P=pg.properties||{};
@@ -5165,7 +5166,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1946;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1947;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5490,5 +5491,10 @@ body[data-g="compte"]{--or:#6B7280;--or-ink:#6B7280;--or-soft:#EDEEF0}
 [data-theme="dark"] body[data-g="compta"]{--or:#A8478C;--or-ink:#E08FC8;--or-soft:#3B1E33}
 [data-theme="dark"] body[data-g="admin"]{--or:#5B6676;--or-ink:#B3BAC4;--or-soft:#2B2F35}
 [data-theme="dark"] body[data-g="compte"]{--or:#6B7280;--or-ink:#A9AFB8;--or-soft:#2B2D31}
+.cpk .cpk-m small{font-size:13px;font-weight:600;color:var(--mc);opacity:.9}
+.cpbar{position:relative;overflow:visible;margin-top:6px}
+.cpbar u{max-width:100%}
+.cpbar em{position:absolute;top:-4px;width:3px;height:16px;border-radius:2px;background:var(--fg);transform:translateX(-1px)}
+.cpbar-l{flex-wrap:wrap;gap:2px 12px}
 </style>
 </body></html>
