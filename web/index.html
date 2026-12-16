@@ -1403,7 +1403,7 @@ async function notion(method,path,body){
   if(!hasToken()) throw {code:"no_token",message:"Clé Notion non configurée (Réglages)."};
   const r=await nativeCall("http",method,"https://api.notion.com/v1/"+path,body?JSON.stringify(body):"");
   let j=null; try{ j=JSON.parse(r.text); }catch(e){}
-  if(r.status<200||r.status>=300) throw {code:"http_"+r.status,message:notionErr(r.status,j,r.text)};
+  if(r.status<200||r.status>=300) throw {code:"http_"+r.status,message:notionErr(r.status,j,r.text),raw:String(r.text||"").replace(/\s+/g," ").slice(0,180)};
   return j;
 }
 const ptxt=p=>!p?"":p.type==="title"?p.title.map(t=>t.plain_text).join(""):p.type==="rich_text"?p.rich_text.map(t=>t.plain_text).join(""):p.type==="select"?(p.select?p.select.name:""):p.type==="status"?(p.status?p.status.name:""):"";
@@ -1558,7 +1558,7 @@ async function sendNotion(auto,forceMode){
   const btn=$("#notionBtn"); if(btn){btn.disabled=true; btn.textContent="Envoi…";}
   let fileId="", pdfErr="";
   try{ toast("Création du PDF et envoi dans Notion…"); fileId=await uploadPdfToNotion(); }
-  catch(e){ pdfErr=(e&&e.message)||"erreur"; }
+  catch(e){ pdfErr=(e&&e.message)||"erreur"; try{ diagReport("Envoi du PDF de « "+String(cur.client||"").slice(0,40)+" »",e); }catch(x){} }
   try{
     const props=buildProps(fileId);
     const page = mode==="replace"
@@ -1568,7 +1568,7 @@ async function sendNotion(auto,forceMode){
     markDirty(); render();
     if(fileId) toast(mode==="replace"?"Rapport et PDF remplacés dans Notion.":"Rapport et PDF envoyés dans Notion.");
     else { toast("Rapport créé, mais PDF non envoyé : "+pdfErr); await exportPDF(true); }
-  }catch(e){ toast(((e&&e.message)||"Erreur Notion")+" Réessayez avec le bouton Notion."); const b=$("#notionBtn"); if(b){b.disabled=false; b.textContent="Notion";} }
+  }catch(e){ try{ diagReport("Envoi de la fiche « "+String(cur.client||"").slice(0,40)+" » au responsable (mode "+mode+", page "+String(pid||"aucune").slice(0,36)+")",e); }catch(x){} toast(((e&&e.message)||"Erreur Notion")+" Réessayez avec le bouton Notion."); const b=$("#notionBtn"); if(b){b.disabled=false; b.textContent="Notion";} }
 }
 async function retryPdf(){
   const b=$("#retryPdf"); if(b){b.disabled=true; b.textContent="Envoi du PDF…";}
@@ -2977,8 +2977,12 @@ let lastBeat=0;
 function deviceName(){ try{ if(NATIVE&&NATIVE.deviceName) return String(NATIVE.deviceName()||""); }catch(e){} const ua=navigator.userAgent; const m=ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/); return m?m[1].trim():"Navigateur"; }
 async function beat(force){
   if(!SESSION||notionReady()||document.hidden) return; if(!force&&Date.now()-lastBeat<4.5*60e3) return; lastBeat=Date.now();
-  try{ await notion("PATCH","pages/"+SESSION.id,{properties:{"Dernière activité":{date:{start:new Date().toISOString()}},"Appareil":{rich_text:[{text:{content:deviceName().slice(0,80)}}]}}}); }catch(e){}
+  try{ await notion("PATCH","pages/"+SESSION.id,{properties:{"Dernière activité":{date:{start:new Date().toISOString()}},"Appareil":{rich_text:[{text:{content:diagTxt()}}]}}}); }catch(e){}
 }
+/* ---- diagnostic à distance : la dernière erreur de synchro/envoi est notée 48 h dans « Appareil » (base Accès) ---- */
+function diagGet(){ try{ const d=JSON.parse(localStorage.getItem("cx_diag")||"null"); return d&&Date.now()-d.t<48*3600e3?d:null; }catch(e){ return null; } }
+function diagTxt(){ const d=diagGet(); let t=deviceName().slice(0,60); try{ t+=" · écran "+CX_WEB+(window.AndroidBridge?(AREL?" · relais":" · clé directe"):""); if(d) t+=" · ERREUR "+new Date(d.t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" "+d.m; }catch(e){} return t.slice(0,700); }
+function diagReport(what,e){ try{ localStorage.setItem("cx_diag",JSON.stringify({t:Date.now(),m:(what+" → "+((e&&e.code)||"")+" "+((e&&e.message)||e||"")+((e&&e.raw)?" ["+e.raw+"]":"")).slice(0,520)})); }catch(x){} try{ beat(true); }catch(x){} }
 setInterval(()=>beat(),60e3);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) beat(); });
 setTimeout(()=>beat(true),4000);
@@ -5248,7 +5252,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1964;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1965;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5261,7 +5265,7 @@ function otaStart(){ try{ if(window.AndroidBridge&&AndroidBridge.otaOk) AndroidB
 /* ---------- démarrage ---------- */
 
 /* ================= Fiches autocontrôle séparées : Pose / Électricité ================= */
-const SH={busy:false,t:0};
+const SH={busy:false,t:0,step:""};
 const SH_LOCAL=["notion","status","setup","_cfgDraft","shared","snPulledAt","createdBy","updatedAt","createdAt"];
 const MET_TXT={pose:"Pose",elec:"Électricité"};
 const shOn=()=>!!(MCP&&hasToken()&&SESSION&&myPoste());
@@ -5294,35 +5298,35 @@ const shTitle=f=>`Autocontrôle ${f.met==="pose"?"Pose":"Électricité"} — ${s
 async function shEnsure(){ const sh=cur.shared; if(sh.pageId) return sh.pageId; const ev=sh.evId||evIdOf(cur.notion); if(!ev) return ""; const met=cur.met||"elec";
   const j=await notion("POST","databases/"+AUTO_DB+"/query",{page_size:5,filter:{and:[{property:"Chantier planning",relation:{contains:ev}},{property:"Métier",select:{equals:MET_TXT[met]}}]},sorts:[{timestamp:"created_time",direction:"ascending"}]});
   let pg=(j.results||[])[0];
-  if(!pg){ const props={"Rapport":{title:[{type:"text",text:{content:shTitle(cur)}}]},"Type":{select:{name:"Contrôle"}},"Métier":{select:{name:MET_TXT[met]}},"Statut":{select:{name:"En cours"}},"Chantier planning":{relation:[{id:ev}]},"Technicien":rt(cur.tech||"")};
+  if(!pg){ SH.step="création de la fiche"; const props={"Rapport":{title:[{type:"text",text:{content:shTitle(cur)}}]},"Type":{select:{name:"Contrôle"}},"Métier":{select:{name:MET_TXT[met]}},"Statut":{select:{name:"En cours"}},"Chantier planning":{relation:[{id:ev}]},"Technicien":rt(cur.tech||"")};
     if(cur.date) props["Date"]={date:{start:cur.date}};
     pg=await notion("POST","pages",{parent:{database_id:AUTO_DB},icon:{type:"emoji",emoji:met==="pose"?"🔩":"⚡"},properties:props}); }
   sh.pageId=pg.id; sh.url=pg.url||nurl(pg.id); sh.evId=ev; return pg.id; }
 async function shSync(o){ o=o||{}; if(!cur||!cur.shared||!shOn()||SH.busy) return false; if(navigator.onLine===false){ if(!o.quiet) toast("Hors ligne : la fiche sera synchronisée au retour du réseau."); return false; }
   SH.busy=true; const f0=cur, id0=curId; if(!o.quiet) setSave("Synchronisation…");
-  try{ const pid=await shEnsure(); if(!pid) throw {message:"chantier du planning introuvable"};
-    const pg=await notion("GET","pages/"+pid); const Pp=pg.properties||{}; const remote=await shReadData(pg);
+  try{ SH.step="recherche de la fiche"; const pid=await shEnsure(); if(!pid) throw {message:"chantier du planning introuvable"};
+    SH.step="lecture de la fiche"; const pg=await notion("GET","pages/"+pid); const Pp=pg.properties||{}; const remote=await shReadData(pg);
     if(cur!==f0){ SH.busy=false; return false; }
     const sh=cur.shared; Object.assign(sh,{st:ptxt(Pp["Statut"])||"En cours",com:ptxt(Pp["Commentaire validation"]),url:pg.url||sh.url});
     const m=shMerge(cur,remote); const keep={}; SH_LOCAL.forEach(k=>{ if(cur[k]!==undefined) keep[k]=cur[k]; });
     Object.keys(cur).forEach(k=>delete cur[k]); Object.assign(cur,blankFiche(),m,keep); delete cur._delPh;
     if(sh.st==="En correction"&&cur.status==="done") cur.status="draft";
     cur.updatedAt=Date.now(); lsSet("cx_draft_"+id0,cur); dirty=true; flush();
-    const blocks=await shBlocks(pid); await loadAllPhotos();
+    SH.step="lecture des photos"; const blocks=await shBlocks(pid); await loadAllPhotos();
     for(const [slot,arr] of Object.entries(cur.photoIdx||{})) for(const x of (arr||[])){ if(photos[x.id]||!blocks[x.id]) continue;
       const d=await frcFetchImg(blocks[x.id]).catch(()=>null); if(!d||cur!==f0) continue; photos[x.id]={slot,cap:x.cap,data:d,pending:false};
       if(DB) try{ await DB.collection("fiches").doc(id0).collection("photos").doc(x.id).set({slot,cap:x.cap,data:d,at:Date.now()}); }catch(e){}
       try{ refreshSlot(slot); }catch(e){} }
     if(!o.pullOnly&&!shLocked()){
-      const add=[]; for(const [slot,arr] of Object.entries(cur.photoIdx||{})) for(const x of (arr||[])){ const p=photos[x.id]; if(!p||!p.data||blocks[x.id]) continue; const fid=await frcUploadImg(p.data,x.id+".jpg").catch(()=>null);
+      SH.step="envoi des photos"; const add=[]; for(const [slot,arr] of Object.entries(cur.photoIdx||{})) for(const x of (arr||[])){ const p=photos[x.id]; if(!p||!p.data||blocks[x.id]) continue; const fid=await frcUploadImg(p.data,x.id+".jpg").catch(()=>null);
           if(fid) add.push({type:"image",image:{type:"file_upload",file_upload:{id:fid},caption:[{type:"text",text:{content:"cxph:"+x.id+"|"+slot}}]}}); }
       for(let i=0;i<add.length;i+=50) await notion("PATCH","blocks/"+pid+"/children",{children:add.slice(i,i+50)});
-      const me=SESSION?(SESSION.nom||SESSION.login):""; const props={"Données fiche":{rich_text:frcRt(shJSON(cur))},"Rapport":{title:[{type:"text",text:{content:shTitle(cur)}}]},"Métier":{select:{name:MET_TXT[cur.met||"elec"]}}};
+      SH.step="écriture de la fiche"; const me=SESSION?(SESSION.nom||SESSION.login):""; const props={"Données fiche":{rich_text:frcRt(shJSON(cur))},"Rapport":{title:[{type:"text",text:{content:shTitle(cur)}}]},"Métier":{select:{name:MET_TXT[cur.met||"elec"]}}};
       if(cur.date) props["Date"]={date:{start:cur.date}};
       const nk=cur.met==="pose"?"Poseurs":"Électriciens"; const c2=ptxt(Pp[nk]); if(me&&shPoste()!=="rt"&&!c2.split(/,\s*/).includes(me)) props[nk]=rt(c2?c2+", "+me:me);
       await notion("PATCH","pages/"+pid,{properties:props}); }
     sh.at=Date.now(); lsSet("cx_draft_"+id0,cur); dirty=true; flush(); if(!o.quiet) setSave("Synchronisée"); SH.busy=false; return true;
-  }catch(e){ SH.busy=false; if(!o.quiet) setSave("Synchro impossible : "+((e&&e.message)||"erreur")); return false; } }
+  }catch(e){ SH.busy=false; try{ diagReport("Synchro fiche « "+String((f0&&f0.client)||"").slice(0,40)+" » ("+((f0&&f0.met)||"")+"), étape "+SH.step+", page "+String((f0&&f0.shared&&f0.shared.pageId)||"aucune").slice(0,36),e); }catch(x){} if(!o.quiet) setSave("Synchro impossible ("+SH.step+") : "+((e&&e.message)||"erreur")); return false; } }
 function shRerender(){ if(!cur) return; const y=scrollY; render(); scrollTo(0,y); }
 function shDecorate(){ if(!cur||!cur.shared) return; const po=shPoste(), sh=cur.shared, lockAll=shLocked(), met=cur.met||"elec";
   if(met==="pose"){ const cb=document.querySelector("#app .cfgbar"); if(cb) cb.remove(); }
