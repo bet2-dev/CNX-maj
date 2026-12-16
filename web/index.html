@@ -1997,7 +1997,7 @@ const ICO={
   parametres:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   commun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>'};
 const GROUPS=[
-  ["accueil","Accueil",[["home","Accueil"],["astreinte","Astreinte"]]],
+  ["accueil","Accueil",[["home","Accueil"],["astreinte","Astreinte"],["plan_g","Planning général"]]],
   ["construction","Construction",[["plan_c","Planning"],["fiches","Fiches"],["travaux","Travaux"],["valider","À valider"],["rapports","Rapports"]]],
   ["maintenance","Maintenance",[["plan_m","Planning"],["mnt_rap","Rapports"],["valider_m","À valider"]]],
   ["logistique","Logistique",[["plan_l","Planning"],["tvx_l","Fiches travaux"],["stock","Stock"],["mouvements","Mouvements"],["arrivages","Arrivages"]]],
@@ -2227,6 +2227,10 @@ function homeAst(){ const el=document.getElementById("homeAst"); if(el) el.inner
     p.querySelectorAll("[data-tel]").forEach(b=>b.onclick=()=>openUrl("tel:"+b.dataset.tel)); };
   const close=()=>{ const p=document.getElementById("astPop"); if(p) p.remove(); f.setAttribute("aria-expanded","false"); };
   f.onclick=()=>document.getElementById("astPop")?close():open(); if(wasOpen) open(); }
+function planFabOff(){ const f=document.getElementById("planFab"); if(f) f.remove(); }
+function planFab(){ planFabOff(); if(tab!=="home"||!SESSION) return; const f=document.createElement("button"); f.id="planFab"; f.type="button"; f.setAttribute("aria-label","Planning général : tous les services"); f.title="Planning général";
+  f.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13.5h3M13.5 13.5h3M7.5 17h3"/></svg>';
+  f.onclick=()=>switchTab("plan_g"); document.body.appendChild(f); }
 function renderHome(){
   const h=new Date().getHours(); const hello=h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir";
   const who=SESSION?(SESSION.nom||SESSION.login):"";
@@ -2246,7 +2250,7 @@ function renderHome(){
   </div>`;
   homeTodo(); homeAst(); if(SESSION) loadAst(false);
   $("#app").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>openGroup(b.dataset.go));
-  const o=$("#wOut"); if(o) o.onclick=logout;
+  const o=$("#wOut"); if(o) o.onclick=logout; planFab();
   const wi=$("#wIn"); if(wi) wi.onclick=()=>{ GUEST=false; renderList(); };
 }
 
@@ -3804,7 +3808,7 @@ function drawActivite(){
     openDoc({title:r.title,name:f.name,saveName:f.name,key:docKey(r.id,r.edited,"PDF",i,f.name,f.url),pageId:r.id,prop:"PDF du rapport",i,url:f.url,external:f.external,loadedAt:AD.at}); });
 }
 function renderList(){
-  astFabOff(); agClose(); document.body.classList.remove("on-start"); document.body.dataset.g=(SESSION||GUEST)?groupOf(tab):"";
+  astFabOff(); planFabOff(); agClose(); document.body.classList.remove("on-start"); document.body.dataset.g=(SESSION||GUEST)?groupOf(tab):"";
   if(!SESSION&&!GUEST) renderLogin("start");
   else if(tab==="home") renderHome();
   else if(!canEnter(groupOf(tab))) renderLogin(groupOf(tab));
@@ -3813,6 +3817,7 @@ function renderList(){
   else if(tab==="cpv"||tab==="clients"){ const m=tab==="cpv"?"centrales":"clients"; if(G.mode!==m){ G.mode=m; G.items=null; G.err=""; G.q=""; G.seq++; } renderGps(); }
   else if(tab==="maintenance"||tab==="plan_m") renderWeek("plan_m");
   else if(tab==="plan_c") renderWeek("plan_c");
+  else if(tab==="plan_g") renderWeek("plan_g");
   else if(tab==="travaux") renderTravaux("T");
   else if(tab==="tvx_l") renderTravaux("L");
   else if(tab==="plan_l") renderWeek("plan_l");
@@ -4407,7 +4412,8 @@ function openCpv(x){
 
 
 /* ---------- planning de la semaine ---------- */
-const PLAN_TYPES={plan_c:["1 - Chantier","9 - Test de découplage"],plan_m:["2 - Maintenance"],plan_l:["5 - Logistique"]};
+const PLAN_TYPES={plan_c:["1 - Chantier","9 - Test de découplage"],plan_m:["2 - Maintenance"],plan_l:["5 - Logistique"]}; PLAN_TYPES.plan_g=[].concat(PLAN_TYPES.plan_c,PLAN_TYPES.plan_m,PLAN_TYPES.plan_l);   // planning général : tous les services
+const PLAN_SVC=[["c","Construction"],["m","Maintenance"],["l","Logistique"]]; const planSvc=e=>PLAN_TYPES.plan_c.includes(e.type)?"c":PLAN_TYPES.plan_m.includes(e.type)?"m":"l";
 const W={off:0,cache:{},loading:false,err:"",mine:!!lsGet("cx_mine")};
 function weekStart(off){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)+off*7); return d; }
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -4434,7 +4440,7 @@ async function loadWeek(kind,force){
 function renderWeek(kind){
   const mon=weekStart(W.off), sun=addDays(mon,6);
   const lab=(mon.getMonth()===sun.getMonth()?mon.getDate():mon.toLocaleDateString("fr-FR",{day:"numeric",month:"long"}))+" au "+sun.toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
-  $("#app").innerHTML=`<div class="wrap agw">${headerHTML("Planning de la semaine",kind==="plan_c"?"Chantiers et tests de découplage prévus dans Notion.":kind==="plan_l"?"Livraisons, enlèvements et tâches logistiques prévus dans Notion.":"Maintenances prévues dans Notion.")}
+  $("#app").innerHTML=`<div class="wrap agw">${headerHTML(kind==="plan_g"?"Planning général":"Planning de la semaine",kind==="plan_g"?"Tous les services sur une seule page : chantiers, maintenances, logistique et astreinte.":kind==="plan_c"?"Chantiers et tests de découplage prévus dans Notion.":kind==="plan_l"?"Livraisons, enlèvements et tâches logistiques prévus dans Notion.":"Maintenances prévues dans Notion.")}
     <div class="ag-top"><div class="nav"><button type="button" id="wPrev" aria-label="Semaine précédente">‹</button><button type="button" id="wNext" aria-label="Semaine suivante">›</button></div><b><span class="lg">Semaine du </span>${esc(lab)}</b>
       ${W.off?`<button type="button" class="pill" id="wNow">Cette semaine</button>`:""}<button type="button" class="pill" id="wRef">Actualiser</button>
       ${SESSION&&!isFieldTech()?`<button type="button" class="pill" id="wMine" aria-pressed="${W.mine}">Seulement moi</button>`:""}</div>
@@ -4446,6 +4452,7 @@ function renderWeek(kind){
   const wm=$("#wMine"); if(wm) wm.onclick=()=>{ W.mine=!W.mine; lsSet("cx_mine",W.mine); wm.setAttribute("aria-pressed",W.mine); drawWeek(kind); };
   drawWeek(kind);
   if(!W.cache[kind+"|"+W.off]&&!W.loading) loadWeek(kind);
+  if(kind==="plan_g"&&SESSION){ const p=loadAst(false); if(p&&p.then) p.then(()=>{ if(tab==="plan_g"&&!cur) drawWeek("plan_g"); }).catch(()=>{}); }
 }
 function isMe(t){ if(!SESSION) return false; const toks=(String(SESSION.nom||"")+" "+String(SESSION.login||"")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").split(/[\s._-]+/);
   const w=String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim(); if(w.length<2) return false;
@@ -4484,13 +4491,16 @@ function drawWeek(kind){
   let h=W.err?`<div class="card empty" style="margin-bottom:10px"><b>Planning indisponible</b>${esc(W.err)}</div>`:"";
   if(!items){ el.innerHTML=h+(W.loading?`<div class="card empty">Lecture du planning dans Notion…</div>`:""); return; }
   const mon=weekStart(W.off), today=ymd(new Date()), DN=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
-  const list=(W.mine||isFieldTech())&&SESSION?items.filter(e=>e.tech.some(isMe)):items;
+  const G=kind==="plan_g", gf=W.gf=W.gf||{}; const list0=(W.mine||isFieldTech())&&SESSION?items.filter(e=>e.tech.some(isMe)):items; const list=G?list0.filter(e=>!gf[planSvc(e)]):list0;
   const hr=(e,k)=>e.start.includes("T")&&e.start.slice(0,10)===k?e.start.slice(11,16):"";
   const evOf=k=>list.filter(e=>e.start.slice(0,10)<=k&&(e.end||e.start).slice(0,10)>=k).sort((a,b)=>hr(a,k).localeCompare(hr(b,k))||a.start.localeCompare(b.start));
   const tm=(e,k)=>hr(e,k)?hr(e,k).replace(":","h"):(e.end&&e.end.slice(0,10)!==e.start.slice(0,10)?"Plusieurs jours":"Journée");
-  const blk=(e,k)=>`<button type="button" class="ag-ev ${e.tech.some(isMe)?"me":""} ${e.etat==="Terminé"?"done":""}" data-ev="${items.indexOf(e)}" data-k="${k}"><span class="t">${esc(tm(e,k))}${e.type&&kind==="plan_m"?" · "+esc(e.type.replace(/^\d+ - /,"")):""}</span><span class="n">${esc(e.title)}</span>${e.tech.length?`<span class="w">${e.tech.map(t=>`<span>${esc(t)}</span>`).join("")}</span>`:""}</button>`;
+  const blk=(e,k)=>`<button type="button" class="ag-ev ${G?"g-"+planSvc(e):""} ${e.tech.some(isMe)?"me":""} ${e.etat==="Terminé"?"done":""}" data-ev="${items.indexOf(e)}" data-k="${k}"><span class="t">${esc(tm(e,k))}${e.type&&kind==="plan_m"?" · "+esc(e.type.replace(/^\d+ - /,"")):""}</span>${G?`<span class="sv">${PLAN_SVC.find(x=>x[0]===planSvc(e))[1]}${e.type&&/découplage/i.test(e.type)?" · test":""}</span>`:""}<span class="n">${esc(e.title)}</span>${e.tech.length?`<span class="w">${e.tech.map(t=>`<span>${esc(t)}</span>`).join("")}</span>`:""}</button>`;
   const days=[0,1,2,3,4,5,6].map(i=>{ const d=addDays(mon,i), k=ymd(d); return {i,d,k,ev:evOf(k)}; });
   const mineTxt=W.mine||isFieldTech()?" pour vous":"";
+  if(G){ const aw=AST.items?astWeek(W.off):null;
+    h+=`<div class="ag-lg">`+PLAN_SVC.map(([c,l])=>`<button type="button" class="g-${c}" data-gf="${c}" aria-pressed="${!gf[c]}"><i></i>${l}<b>${list0.filter(e=>planSvc(e)===c).length}</b></button>`).join("")+`</div>`+
+      (aw?`<button type="button" class="ag-ast ${aw.tech.length?"":"no"}" id="agAst"><span>🚨 Astreinte de la semaine</span><b>${aw.tech.length?aw.tech.map(t=>esc(astTel(t).nom||t)).join(", "):"Personne"}</b>${aw.tech.length&&AST_TEL?`<small>☎ ${esc(AST_TEL)}</small>`:""}</button>`:""); }
   h+=`<div class="ag-grid">`+days.map(({i,d,k,ev})=>`<div class="ag-col ${i>4?"we":""} ${k===today?"today":""}"><div class="ag-hd"><span>${DN[i]}</span><i>${d.getDate()}</i></div><div class="ag-bd">${ev.length?ev.map(e=>blk(e,k)).join(""):`<div class="ag-free">${i>4?"":"Libre"}</div>`}</div></div>`).join("")+`</div>`;
   const sel=days.some(x=>x.k===W.sel)?W.sel:(days.some(x=>x.k===today)?today:(days.find(x=>x.ev.length)||days[0]).k);
   const sd=days.find(x=>x.k===sel), sl=(t=>t.charAt(0).toUpperCase()+t.slice(1))(sd.d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}));
@@ -4501,7 +4511,8 @@ function drawWeek(kind){
   if(W.loading) h+=`<div class="vmsg">Mise à jour…</div>`;
   el.innerHTML=h; bindCommon(el);
   el.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{ W.sel=b.dataset.day; drawWeek(kind); const n=el.querySelector('.ag-strip [aria-current="date"]'); if(n) n.focus(); });
-  el.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>agOpen(kind,items,items[+b.dataset.ev],b.dataset.k,b));
+  el.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>agOpen(G?"plan_"+planSvc(items[+b.dataset.ev]):kind,items,items[+b.dataset.ev],b.dataset.k,b));
+  el.querySelectorAll("[data-gf]").forEach(b=>b.onclick=()=>{ gf[b.dataset.gf]=!gf[b.dataset.gf]; drawWeek(kind); }); const ga=el.querySelector("#agAst"); if(ga) ga.onclick=()=>switchTab("astreinte");
 }
 /* ================= MAINTENANCE — RAPPORTS D'INTERVENTION (onglet Maintenance) =================
    Planning Notion (2 - Maintenance / 3 - Intervention) → rapport sur le téléphone → « À valider »
@@ -5283,7 +5294,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1971;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1972;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5834,5 +5845,18 @@ body[data-g="construction"] .crumb button,body[data-g="maintenance"] .crumb butt
 .asc-b.c0{background:#FDE7D3;border-left-color:#EF7B1A}.asc-b.c1{background:#DCE9F7;border-left-color:#2563A8}.asc-b.c2{background:#DDF1E7;border-left-color:#1E8A5F}.asc-b.c3{background:#E9E2F8;border-left-color:#6D4FC4}.asc-b.c4{background:#D9F0F3;border-left-color:#0E8496}.asc-b.c5{background:#F6E1EE;border-left-color:#A8478C}
 .asc-b.no{background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-size:13.5px;justify-content:center}.asc-b:disabled{cursor:default}
 .ast-hero .p.ast-line{padding-bottom:10px;margin-bottom:4px;border-bottom:1px dashed var(--line)}.ast-hero .p.ast-line span{display:flex;flex-direction:column}.ast-hero .p.ast-line b{font-size:15px!important}.ast-hero .p.ast-line small{font-size:12.5px;color:var(--muted);font-weight:500}
+
+/* --- planning général (écran 1972) --- */
+.ag-ev.g-c{--ac:#EF7B1A;--ac-soft:#FDE7D3}.ag-ev.g-m{--ac:#2563A8;--ac-soft:#DCE9F7}.ag-ev.g-l{--ac:#1E8A5F;--ac-soft:#DDF1E7}
+.ag-ev[class*="g-"]{color:#1c1e21}.ag-ev[class*="g-"] .w span{background:#fff;color:#1c1e21}.ag-ev[class*="g-"].me{color:#fff}.ag-ev[class*="g-"].me .sv{color:#fff}
+.ag-ev .sv{font:700 10.5px var(--f-title);text-transform:uppercase;letter-spacing:.05em;color:var(--ac)}
+.ag-lg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.ag-lg button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:5px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font:600 13.5px inherit;cursor:pointer}
+.ag-lg i{width:12px;height:12px;border-radius:4px;background:var(--c)}.ag-lg b{font:700 12px var(--f-title);background:var(--bg);border-radius:99px;padding:1px 8px}
+.ag-lg .g-c{--c:#EF7B1A}.ag-lg .g-m{--c:#2563A8}.ag-lg .g-l{--c:#1E8A5F}.ag-lg button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.ag-ast{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;width:100%;text-align:left;margin:0 0 12px;padding:10px 14px;border:0;border-left:5px solid #C8372D;border-radius:12px;background:var(--card);color:var(--fg);box-shadow:var(--sh);font:inherit;cursor:pointer}
+.ag-ast span{font-size:12.5px;font-weight:700;color:#C8372D;text-transform:uppercase;letter-spacing:.04em}.ag-ast b{font-size:15px}.ag-ast small{margin-left:auto;font-size:13px;color:var(--muted);font-weight:600}.ag-ast.no b{color:var(--muted)}
+#planFab{position:fixed;right:max(18px,env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:59;width:60px;height:60px;border-radius:50%;border:0;background:#EF7B1A;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28),0 2px 5px rgba(0,0,0,.18);transition:transform .15s}
+#planFab:hover{transform:scale(1.06)}#planFab:active{transform:scale(.95)}#planFab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #EF7B1A}#planFab svg{width:28px;height:28px}
+@media (prefers-reduced-motion:reduce){#planFab{transition:none}}
 </style>
 </body></html>
