@@ -1393,6 +1393,7 @@ function hasToken(){ if(AREL) return true; try{ return !!(NATIVE && NATIVE.hasTo
 function notionErr(st,j,t){
   if(st===-1||st===0) return "Pas de connexion internet (ou Notion injoignable).";
   if(st===401) return "Clé Notion refusée : vérifiez-la dans Réglages.";
+  if(st===403&&j&&j.message&&!j.code&&!j.object) return "Refusé pour votre compte : "+j.message;
   if(st===403||st===404) return "Base Notion non partagée avec l'intégration CONEXUN (dans Notion : ••• › Connexions).";
   if(st===413) return "PDF trop lourd pour Notion (limite de l'espace de travail).";
   return (j&&j.message)||t||("Erreur Notion "+st);
@@ -5247,7 +5248,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1963;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1964;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
