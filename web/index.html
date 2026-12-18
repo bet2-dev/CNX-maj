@@ -2687,7 +2687,7 @@ function tvxPhZoom(el){ const o=document.getElementById("tphZ"); if(o) o.remove(
   const z=document.createElement("div"); z.id="tphZ"; z.innerHTML=`<div><i class="tph tp${el.dataset.ph}"></i><p>${esc(b?b.textContent:"")}</p><small>${esc(sm?sm.textContent:"")}</small></div>`; z.onclick=()=>z.remove(); document.body.appendChild(z); }
 document.addEventListener("click",e=>{ const t=e.target&&e.target.closest&&e.target.closest(".tvr .tph[data-ph]"); if(t) tvxPhZoom(t); });
 const TVX_DB="2c72385ae31e4a9ba77b27b398d6328e";   // 🧰 Fiches travaux
-const TV={items:lsGet("cx_tvx2"),err:"",loading:false,at:0,cur:null,role:"T",q:"",only:false,mine:true,saving:false,dirty:false,timer:0,ev:null};
+const TV={items:lsGet("cx_tvx2"),err:"",loading:false,at:0,cur:null,role:"T",q:"",only:false,mine:false,saving:false,dirty:false,timer:0,ev:null};
 function tvxDays(a,b){ if(!a) return 0; const d1=new Date(String(a).slice(0,10)+"T00:00:00"), d2=new Date(String(b||a).slice(0,10)+"T00:00:00"); const n=Math.round((d2-d1)/864e5)+1; return n>0?n:1; }
 function tvxDaysTxt(f){ const n=tvxDays(f.date,f.dateEnd); if(!n) return ""; return n+" jour"+(n>1?"s":"")+(f.dateEnd&&f.dateEnd!==f.date?` · du ${frDate(f.date)} au ${frDate(f.dateEnd)}`:` · le ${frDate(f.date)}`); }
 const tvxNum=v=>{ const n=parseFloat(String(v||"").replace(",",".")); return isNaN(n)?0:n; };
@@ -5295,7 +5295,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1973;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1974;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
