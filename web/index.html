@@ -4265,6 +4265,8 @@ const proType=t=>/pro|administ|collectiv|appel/i.test(t||"");
 const PIN_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 function nameFromCode(code){ let t=String(code||"").replace(/^CPV[_\s-]*/i,""); t=t.replace(/[_\s]+[\d][\d.,]*\s*(k?wc)?\b.*$/i,""); t=t.replace(/_/g," ").replace(/\s+/g," ").trim(); return t||String(code||""); }
 function cpvName(x){ const id=String((x.clients||[])[0]||"").replace(/-/g,""); const n=id&&clientNames[id]; return n&&n!=="?"?n:nameFromCode(x.name); }
+function cpvPh(x){ const r=String(x.reseau||""), b=String(x.backup||""); if(/^mono/i.test(r)) return {k:"m",l:"Monophasé"}; if(/^tri/i.test(r)) return {k:"t",l:r.replace("Triphasé","Triphasé ").replace(/\s+/g," ").trim()}; if(/isol/i.test(r)) return {k:"i",l:"Site isolé"};
+  if(/S0/.test(b)) return {k:"m",l:"Monophasé"}; if(/T0/.test(b)) return {k:"t",l:"Triphasé"}; return null; }
 const fmtKwc=w=>w?(w/1000).toLocaleString("fr-FR",{maximumFractionDigits:2})+" kWc":"";
 const etatClass=e=>e==="En service"?"s-ok":/venir|cours/.test(e||"")?"s-or":"s-so";
 async function resolveClientNames(items){
@@ -4283,7 +4285,11 @@ function placeOf(x){ // {kind:"geo"|"link"|"addr"|"", label, go}
 function renderGps(){
   $("#app").innerHTML=`<div class="wrap">${G.mode==="clients"?headerHTML("Clients GPS","Clients de Notion. « Itinéraire » ouvre Google Maps."):headerHTML("Centrales photovoltaïques","Installations CONEXUN, les plus récentes en premier. Touchez une installation pour voir son résumé et son historique.")}
     ${searchHTML("gq",G.q,G.mode==="clients"?"Nom du client, adresse…":"Nom du client, adresse…")}
+    ${G.mode==="centrales"?`<div class="cpf"><div class="cpf-r" role="group" aria-label="Type de client">${[["","Tous"],["part","Particuliers"],["pro","Professionnels"]].map(([k,l])=>`<button type="button" data-cty="${k}" aria-pressed="${(G.ty||"")===k}">${l}<b id="cpN_${k||"all"}"></b></button>`).join("")}</div>
+      <div class="cpf-r" role="group" aria-label="Réseau">${[["","Tout réseau"],["mono","Monophasé"],["tri","Triphasé"],["iso","Isolé"]].map(([k,l])=>`<button type="button" class="ph" data-cph="${k}" aria-pressed="${(G.ph||"")===k}">${l}</button>`).join("")}</div></div>`:""}
     <div id="gRes"></div></div>`;
+  document.querySelectorAll("[data-cty]").forEach(b=>b.onclick=()=>{ G.ty=b.dataset.cty; document.querySelectorAll("[data-cty]").forEach(x=>x.setAttribute("aria-pressed",x===b)); G.autoMore=0; drawGps(); });
+  document.querySelectorAll("[data-cph]").forEach(b=>b.onclick=()=>{ G.ph=b.dataset.cph; document.querySelectorAll("[data-cph]").forEach(x=>x.setAttribute("aria-pressed",x===b)); G.autoMore=0; loadGps(true); });
   const go=debounce(()=>loadGps(true),450);
   $("#gq").oninput=e=>{ G.q=e.target.value.trim(); G.alt=null; go(); };
   drawGps();
@@ -4298,7 +4304,9 @@ async function loadGps(reset){
     body={filter:{or:[{property:"Client",title:{contains:G.q}},{property:"Adresse",rich_text:{contains:G.q}},{property:"Nom de famille Contact",rich_text:{contains:G.q}}]},sorts:[{property:"Client",direction:"ascending"}],page_size:30};
   } else {
     body={sorts:[{property:"Date de mise en service",direction:"descending"},{property:"Nom de la Centrale",direction:"ascending"}],page_size:30};
-    if(G.q) body.filter={or:[{property:"Nom de la Centrale",title:{contains:G.q}},{property:"Adresse géographique",rich_text:{contains:G.q}}]};
+    const fq=G.q?{or:[{property:"Nom de la Centrale",title:{contains:G.q}},{property:"Adresse géographique",rich_text:{contains:G.q}}]}:null;
+    const sel=(p,v)=>({property:p,select:{equals:v}}); const fp=G.ph==="mono"?{or:[sel("Réseau","Monophasé"),sel("Smartguards/ BackupBox","Smartguard S0")]}:G.ph==="tri"?{or:[sel("Réseau","Triphasé 220V"),sel("Réseau","Triphasé 380V"),sel("Smartguards/ BackupBox","Smartguard T0")]}:G.ph==="iso"?sel("Réseau","Isolé"):null;
+    if(fq&&fp) body.filter={and:[fq,fp]}; else if(fq||fp) body.filter=fq||fp;
   }
   if(!reset&&G.cursor) body.start_cursor=G.cursor;
   try{ const j=await notion("POST","databases/"+(G.mode==="clients"?CLIENTS_DB:CENTRALES_DB)+"/query",body); if(seq!==G.seq) return;
@@ -4320,15 +4328,24 @@ function drawGps(){
   if(G.mode==="centrales"){
     const groups=[], byKey={};
     G.items.forEach((x,ix)=>{ const k=cliId(x)||("cen:"+x.id); if(!byKey[k]){ byKey[k]={k,id:cliId(x),x0:x,list:[]}; groups.push(byKey[k]); } byKey[k].list.push(ix); });
-    h+=`<div class="list">${groups.map(g=>{ const name=cpvName(g.x0); const typ=g.id?clientTypes[g.id]:""; const many=g.list.length>1;
+    const tyOf=g=>{ const t=g.id?clientTypes[g.id]:""; return proType(t)?"pro":t?"part":"nc"; };
+    const cnt={all:groups.length,part:groups.filter(g=>tyOf(g)==="part").length,pro:groups.filter(g=>tyOf(g)==="pro").length};
+    ["all","part","pro"].forEach(k=>{ const n=document.getElementById("cpN_"+k); if(n) n.textContent=cnt[k]||""; });
+    const shown=groups.filter(g=>!G.ty||tyOf(g)===G.ty);
+    if(G.ty&&shown.length<8&&G.more&&!G.loading&&(G.autoMore||0)<6){ G.autoMore=(G.autoMore||0)+1; setTimeout(()=>loadGps(false),0); }
+    const cardOf=g=>{ const name=cpvName(g.x0); const typ=g.id?clientTypes[g.id]:""; const many=g.list.length>1;
       const cens=g.list.map(ix=>{ const x=G.items[ix]; const pl=placeOf(x);
         return `<div class="cen tap" data-cd="${ix}" role="button" tabindex="0" aria-label="Voir l'installation de ${esc(name)} à ${esc(x.ville||x.ile||"")}">
           ${(proType(typ)||many)&&cenLabel(x)?`<div class="cname"><span>Centrale</span><b>${esc(cenLabel(x))}</b></div>`:""}
           <div class="loc">${PIN_ICO}<b>${esc(x.ville||"Commune ?")}</b>${x.ile?`<span>${esc(x.ile)}</span>`:""}${x.etat&&x.etat!=="Non renseigné"?`<span class="chip ${etatClass(x.etat)}">${esc(x.etat)}</span>`:""}</div>
-          <div class="kpis">${x.kwc?`<span><b>${esc(fmtKwc(x.kwc))}</b></span>`:""}${x.stock&&x.stock!=="0"?`<span>Batterie <b>${esc(x.stock)} kWh</b></span>`:""}${x.backup&&x.backup!=="Non"?`<span>${esc(x.backup)}</span>`:""}${x.mes?`<span>Mise en service <b>${esc(frDate(x.mes))}</b></span>`:""}</div>
+          <div class="kpis">${cpvPh(x)?`<span class="ph-tag ${cpvPh(x).k}">${esc(cpvPh(x).l)}</span>`:""}${x.kwc?`<span><b>${esc(fmtKwc(x.kwc))}</b></span>`:""}${x.stock&&x.stock!=="0"?`<span>Batterie <b>${esc(x.stock)} kWh</b></span>`:""}${x.backup&&x.backup!=="Non"?`<span>${esc(x.backup)}</span>`:""}${x.mes?`<span>Mise en service <b>${esc(frDate(x.mes))}</b></span>`:""}</div>
           ${x.diff.length?`<div class="acc-chips">${x.diff.map(d=>`<span class="chip warn">${esc(d)}</span>`).join("")}</div>`:""}
           <div class="acts"><button class="btn btn-or btn-sm" data-cd="${ix}">Voir l'installation</button>${pl.go?`<button class="btn btn-ghost btn-sm" data-url="${esc(pl.go)}">Itinéraire</button>`:""}</div></div>`; }).join("");
-      return `<div class="card icard cgrp${many?" many":""}"><div class="top"><span class="c">${esc(name)}</span><span class="tags">${typ?`<span class="chip ${proType(typ)?"g-m":"g-c"}">${esc(proType(typ)?"Pro":"Particulier")}</span>`:""}${many?`<span class="chip nb">${g.list.length} centrales</span>`:""}</span></div>${cens}</div>`; }).join("")}</div>`;
+      return `<div class="card icard cgrp${many?" many":""}"><div class="top"><span class="c">${esc(name)}</span><span class="tags">${typ?`<span class="chip ${proType(typ)?"g-m":"g-c"}">${esc(proType(typ)?"Pro":"Particulier")}</span>`:""}${many?`<span class="chip nb">${g.list.length} centrales</span>`:""}</span></div>${cens}</div>`; };
+    const SEC=[["part","Particuliers"],["pro","Professionnels"],["nc","Type de client à préciser"]], op=G.open=G.open||{};
+    h+=SEC.map(([k,l])=>{ const rows=shown.filter(g=>tyOf(g)===k); if(!rows.length) return ""; const o=op[k]!==false;
+      return `<section class="cps k-${k} ${o?"open":""}" id="cps_${k}"><button type="button" class="cps-h" data-cps="${k}" aria-expanded="${o}"><b>${l}</b><i>${rows.length}</i><em aria-hidden="true">${ICO.chev}</em></button><div class="shr-roll" ${o?"":"inert"}><div class="shr-list"><div class="list">${rows.map(cardOf).join("")}</div></div></div></section>`; }).join("");
+    if(G.items.length&&!shown.length) h+=`<div class="card empty">${G.loading?"Recherche…":"Aucune installation de ce type dans la liste chargée."}</div>`;
   }
   else h+=`<div class="list">${G.items.map((x,ix)=>{ const pl=placeOf(x);
     const where=[x.ile,x.ville].filter(Boolean).join(" · ");
@@ -4344,6 +4361,7 @@ function drawGps(){
   else if(G.more) h+=`<button class="btn btn-ghost more" id="gMore">Afficher plus</button>`;
   el.innerHTML=h; bindCommon(el);
   const mo=$("#gMore"); if(mo) mo.onclick=()=>loadGps(false);
+  el.querySelectorAll("[data-cps]").forEach(b=>b.onclick=()=>{ const k=b.dataset.cps, sec=b.closest(".cps"), o=!sec.classList.contains("open"); (G.open=G.open||{})[k]=o; sec.classList.toggle("open",o); b.setAttribute("aria-expanded",o); const r=sec.querySelector(".shr-roll"); if(o) r.removeAttribute("inert"); else r.setAttribute("inert",""); });
   el.querySelectorAll("[data-cd]").forEach(b=>b.onclick=e=>{ if(e.target.closest("[data-url]")) return; e.stopPropagation(); openCpv(G.items[+b.dataset.cd]); });
   el.querySelectorAll(".icard.tap,.cen.tap").forEach(c=>c.onkeydown=e=>{ if(e.target!==c) return; if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCpv(G.items[+c.dataset.cd]); } });
   el.querySelectorAll("[data-gc]").forEach(b=>b.onclick=async()=>{ const x=G.items[+b.dataset.gc]; b.disabled=true; const t=b.textContent; b.textContent="Recherche…";
@@ -5332,7 +5350,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1977;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1978;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5956,5 +5974,18 @@ details.sh-loc>summary i{font:700 12px var(--f-title);font-style:normal;backgrou
 
 /* --- bouton « Renvoyer en correction » sur la carte (écran 1977) --- */
 .vac-act .sec button.ko{color:#E0574B}.vac-act .sec button.ko svg{color:#E0574B}
+
+/* --- Base de données › CPV rangée par type de client et réseau (écran 1978) --- */
+.cpf{display:flex;flex-direction:column;gap:8px;margin:2px 0 14px}.cpf-r{display:flex;gap:6px;flex-wrap:wrap}
+.cpf-r button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font:600 14px inherit;cursor:pointer}
+.cpf-r button b{font:700 12px var(--f-title);border-radius:99px;padding:1px 8px;background:var(--bg)}.cpf-r button b:empty{display:none}
+.cpf-r button[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:#fff}.cpf-r button[aria-pressed="true"] b{background:rgba(255,255,255,.25);color:#fff}
+.cpf-r button.ph{min-height:36px;font-size:13px;padding:4px 12px}
+.cps{margin:0 0 14px}.cps-h{display:flex;align-items:center;gap:10px;width:100%;padding:10px 4px;border:0;background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.cps-h b{font:700 17px var(--f-title)}.cps-h i{font:700 12px var(--f-title);font-style:normal;border-radius:99px;padding:1px 9px;color:#fff;background:var(--kc)}
+.cps-h em{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--card);color:var(--muted);transition:transform .3s ease}.cps-h em svg{width:16px;height:16px;transform:rotate(90deg)}.cps.open .cps-h em{transform:rotate(180deg)}
+.cps.k-part{--kc:#6D4FC4}.cps.k-pro{--kc:#2563A8}.cps.k-nc{--kc:#6B7280}
+.cps.open .shr-roll{grid-template-rows:1fr}.cps .shr-list{padding:2px}
+.ph-tag{font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px}.ph-tag.m{background:#FDE7D3;color:#9A4A0B}.ph-tag.t{background:#DCE9F7;color:#1B4A80}.ph-tag.i{background:#DDF1E7;color:#145C3F}
 </style>
 </body></html>
