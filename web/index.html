@@ -3662,31 +3662,47 @@ const VAL={items:null};
 const pchkb=p=>!!(p&&p.type==="checkbox"&&p.checkbox);
 function renderValider(){
   $("#app").innerHTML=`<div class="wrap">${headerHTML(VAL.m?"Rapports de maintenance à valider":"Fiches à valider",VAL.m?"Rapports d'intervention de maintenance : à contrôler puis valider avec la signature du responsable maintenance, ou renvoyer en correction au technicien.":"Fiches autocontrôle terminées par les techniciens : à contrôler puis valider avec la signature du responsable technique.")}
-    <div class="toolbar"><select id="vaF" aria-label="Fiches affichées"><option value="todo">À valider / en correction</option><option value="ok">Validées</option></select><button class="btn btn-ghost btn-sm" id="vaRf">${ICO.refresh}<span>Actualiser</span></button></div>
+    <div class="toolbar"><div class="va-tabs" role="group" aria-label="Fiches affichées">${[["val","À valider"],["cor","En correction"],["ok","Validées"]].map(([k,l])=>`<button type="button" data-vaf="${k}" aria-pressed="${(VAL.f||"val")===k}">${l}<b id="vaN_${k}"></b></button>`).join("")}</div><button class="btn btn-ghost btn-sm" id="vaRf">${ICO.refresh}<span>Actualiser</span></button></div>
     <div id="vaRes"><div class="card empty">Chargement…</div></div></div>`;
-  $("#vaRf").onclick=loadValider; $("#vaF").onchange=loadValider; loadValider(); }
+  VAL.f=VAL.f||"val"; $("#vaRf").onclick=loadValider;
+  document.querySelectorAll("[data-vaf]").forEach(b=>b.onclick=()=>{ const was=VAL.f==="ok", k=b.dataset.vaf; VAL.f=k; document.querySelectorAll("[data-vaf]").forEach(x=>x.setAttribute("aria-pressed",x===b)); if(was!==(k==="ok")) loadValider(); else drawValider(); });
+  loadValider(); }
 async function loadValider(){ const el=$("#vaRes"); if(!el) return;
   if(!MCP||!hasToken()){ el.innerHTML=`<div class="card empty">Clé Notion non enregistrée sur cet appareil (Réglages).</div>`; return; }
-  const ok=($("#vaF")||{}).value==="ok"; el.innerHTML=`<div class="card empty">Chargement…</div>`;
+  const ok=VAL.f==="ok"; el.innerHTML=`<div class="card empty">Chargement…</div>`;
   const filter=ok?{property:"Statut",select:{equals:"Validé"}}:{or:[{property:"Statut",select:{equals:"À valider"}},{property:"Statut",select:{equals:"En correction"}}]};
   try{ const j=await notion("POST","databases/"+(VAL.m?RAPPORT_DB:AUTO_DB)+"/query",{page_size:50,filter,sorts:[{property:"Date",direction:"descending"}]}); VAL.items=j.results||[]; drawValider(); }
   catch(e){ el.innerHTML=`<div class="card empty">${esc((e&&e.message)||"Chargement impossible")}</div>`; } }
-function drawValider(){ const el=$("#vaRes"); if(!el) return; const L=VAL.items||[];
-  if(!L.length){ el.innerHTML=`<div class="card empty">Aucune fiche ici pour le moment.</div>`; return; }
-  el.innerHTML=L.map((pg,i)=>{ const P=pg.properties||{}; const st=ptxt(P["Statut"])||"À valider"; const pdf=pfiles(P["PDF du rapport"])[0], visa=pfiles(P[VAL_VISA()])[0]; const com=ptxt(P["Commentaire validation"]);
-    return `<div class="card va"><div class="va-h"><b>${esc(ptxt(P["Rapport"])||"Fiche autocontrôle")}</b><span class="va-st ${st==="Validé"?"ok":st==="En correction"?"co":"todo"}">${esc(st)}</span></div>
-      <div class="va-m">${[pdate(P["Date"])?frDate(pdate(P["Date"])):"",ptxt(P["Technicien"])].filter(Boolean).map(esc).join(" · ")||"—"}</div>
+function vaParse(P){ const t=ptxt(P["Rapport"])||"Fiche autocontrôle"; const mt=ptxt(P["Métier"]); const met=mt==="Pose"?"pose":mt?"elec":/électricit/i.test(t)?"elec":/\bpose\b/i.test(t)?"pose":"";
+  let n=t.replace(/^\s*(Autocontr[ôo]le|Rapport( d'intervention)?)\s*(Électricité|Electricite|Pose)?\s*[—–-]\s*/i,"").replace(/\s*\(\d{1,2}\/\d{1,2}\/\d{2,4}\)\s*$/,"").trim(); return {name:stripEmoji(n||t),met}; }
+function drawValider(){ const el=$("#vaRes"); if(!el) return; const all=VAL.items||[]; const ok=VAL.f==="ok";
+  const stOf=pg=>ptxt((pg.properties||{})["Statut"])||"À valider";
+  const L=ok?all:all.filter(pg=>VAL.f==="cor"?stOf(pg)==="En correction":stOf(pg)!=="En correction");
+  const nv=$("#vaN_val"), nc=$("#vaN_cor"); if(!ok&&nv){ nv.textContent=all.filter(pg=>stOf(pg)!=="En correction").length; nc.textContent=all.filter(pg=>stOf(pg)==="En correction").length; }
+  if(!L.length){ el.innerHTML=`<div class="card empty va-empty"><b>${VAL.f==="cor"?"Aucune fiche en correction":ok?"Aucune fiche validée":"Rien à valider"}</b>${VAL.f==="val"?"Toutes les fiches envoyées par l'équipe sont traitées.":""}</div>`; return; }
+  const IC={pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+    ed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    nt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+    sg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>'};
+  el.innerHTML=`<div class="va-list">`+L.map(pg=>{ const i=all.indexOf(pg); const P=pg.properties||{}; const st=stOf(pg); const pdf=pfiles(P["PDF du rapport"])[0], visa=pfiles(P[VAL_VISA()])[0]; const com=ptxt(P["Commentaire validation"]);
+    const pr=vaParse(P), dd=pdate(P["Date"]), d=dd?new Date(dd.slice(0,10)+"T12:00:00"):null, hasData=P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length;
+    const techs=String(ptxt(P["Technicien"])||"").split(/\s*[,;]\s*/).filter(Boolean);
+    return `<article class="vac k-${st==="Validé"?"ok":st==="En correction"?"co":"todo"}">
+      <div class="vac-top"><span class="dt">${d?d.getDate():"?"}<small>${d?d.toLocaleDateString("fr-FR",{month:"short"}).replace(".",""):""}</small></span>
+        <div class="vac-id"><b>${esc(pr.name)}</b><div class="vac-tags">${pr.met?`<span class="mt ${pr.met}">${pr.met==="pose"?"Pose":"Électricité"}</span>`:""}${techs.map(t=>`<span class="tc">${esc(t)}</span>`).join("")}</div></div>
+        <span class="va-st ${st==="Validé"?"ok":st==="En correction"?"co":"todo"}">${esc(st)}</span></div>
       ${pchkb(P["Curative à prévoir"])?`<div class="va-w">⚠ ${esc(ptxt(P["Nature à prévoir"])||"Points non conformes signalés")}</div>`:""}
-      ${com?`<div class="va-m">Commentaire : ${esc(com)}</div>`:""}
-      ${st==="Validé"?`<div class="va-m">Validée par <b>${esc(ptxt(P["Validé par"])||"—")}</b>${pdate(P["Validé le"])?" le "+esc(frDate(pdate(P["Validé le"]))):""}</div>`:""}
-      <div class="va-b">${pdf&&pdf.url?`<button class="btn btn-ghost btn-sm" data-vpdf="${i}">Voir la fiche (PDF)</button>`:""}${visa&&visa.url?`<button class="btn btn-ghost btn-sm" data-vvisa="${i}">Voir le visa</button>`:""}<button class="btn btn-ghost btn-sm" data-vpg="${i}">Ouvrir dans Notion</button>${st!=="Validé"?`<button class="btn btn-or btn-sm" data-vok="${i}">Valider et signer</button>`:""}${(P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length)&&st!=="Validé"?`<button class="btn btn-ghost btn-sm" data-vedit="${i}">Ouvrir / corriger la fiche</button>`:""}${(P["Données fiche"]&&(P["Données fiche"].rich_text||[]).length)&&st==="Validé"&&!VAL.m?`<button class="btn btn-ghost btn-sm" data-vre="${i}">Mettre ma signature sur la fiche</button>`:""}</div></div>`; }).join("");
-  el.querySelectorAll("[data-vre]").forEach(b=>b.onclick=()=>valModal(L[+b.dataset.vre],true));
-  const get=b=>L[+b.dataset.vpdf||+b.dataset.vvisa||+b.dataset.vpg||+b.dataset.vok||0];
-  el.querySelectorAll("[data-vpdf]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vpdf].properties||{})["PDF du rapport"])[0]; if(f) openUrl(f.url); });
-  el.querySelectorAll("[data-vvisa]").forEach(b=>b.onclick=()=>{ const f=pfiles((L[+b.dataset.vvisa].properties||{})[VAL_VISA()])[0]; if(f) openUrl(f.url); });
-  el.querySelectorAll("[data-vpg]").forEach(b=>b.onclick=()=>{ const pg=L[+b.dataset.vpg]; openUrl(pg.url||nurl(pg.id)); });
-  el.querySelectorAll("[data-vok]").forEach(b=>b.onclick=()=>valModal(L[+b.dataset.vok]));
-  el.querySelectorAll("[data-vedit]").forEach(b=>b.onclick=()=>shOpenPage(L[+b.dataset.vedit])); }
+      ${com?`<div class="vac-com"><b>${st==="Validé"?"Commentaire":"À corriger"} :</b> ${esc(com)}</div>`:""}
+      ${st==="Validé"?`<div class="vac-by">Validée par <b>${esc(ptxt(P["Validé par"])||"—")}</b>${pdate(P["Validé le"])?" le "+esc(frDate(pdate(P["Validé le"]))):""}</div>`:""}
+      <div class="vac-act"><div class="sec">${pdf&&pdf.url?`<button type="button" data-vpdf="${i}">${IC.pdf}<span>PDF</span></button>`:""}${visa&&visa.url?`<button type="button" data-vvisa="${i}">${IC.pdf}<span>Visa</span></button>`:""}${hasData&&st!=="Validé"?`<button type="button" data-vedit="${i}">${IC.ed}<span>Corriger</span></button>`:""}<button type="button" data-vpg="${i}">${IC.nt}<span>Notion</span></button></div>
+        ${st!=="Validé"?`<button type="button" class="btn btn-or vac-ok" data-vok="${i}">${IC.sg}<span>Valider et signer</span></button>`:hasData&&!VAL.m?`<button type="button" class="btn btn-ghost vac-ok" data-vre="${i}">Signer sur la fiche</button>`:""}</div></article>`; }).join("")+`</div>`;
+  const L2=all;
+  el.querySelectorAll("[data-vre]").forEach(b=>b.onclick=()=>valModal(L2[+b.dataset.vre],true));
+  el.querySelectorAll("[data-vpdf]").forEach(b=>b.onclick=()=>{ const f=pfiles((L2[+b.dataset.vpdf].properties||{})["PDF du rapport"])[0]; if(f) openUrl(f.url); });
+  el.querySelectorAll("[data-vvisa]").forEach(b=>b.onclick=()=>{ const f=pfiles((L2[+b.dataset.vvisa].properties||{})[VAL_VISA()])[0]; if(f) openUrl(f.url); });
+  el.querySelectorAll("[data-vpg]").forEach(b=>b.onclick=()=>{ const pg=L2[+b.dataset.vpg]; openUrl(pg.url||nurl(pg.id)); });
+  el.querySelectorAll("[data-vok]").forEach(b=>b.onclick=()=>valModal(L2[+b.dataset.vok]));
+  el.querySelectorAll("[data-vedit]").forEach(b=>b.onclick=()=>shOpenPage(L2[+b.dataset.vedit])); }
 function valPad(cv){ const r=cv.getBoundingClientRect(); const dpr=window.devicePixelRatio||1; cv.width=r.width*dpr; cv.height=r.height*dpr;
   const x=cv.getContext("2d"); x.scale(dpr,dpr); x.lineWidth=2.2; x.lineCap="round"; x.lineJoin="round"; x.strokeStyle="#1d1d1f"; x.fillStyle="#fff"; x.fillRect(0,0,r.width,r.height);
   const st={drawn:false}; let dr=false,last=null; const pos=e=>{ const b=cv.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; };
@@ -5295,7 +5311,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1974;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1975;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5890,5 +5906,28 @@ body[data-g="construction"] .crumb button,body[data-g="maintenance"] .crumb butt
 @media (max-width:600px){.shr{grid-template-columns:42px 1fr;row-gap:6px}.shr .dt{width:42px;height:42px}.shr .st{grid-column:2;justify-content:flex-start}.shr-h small{display:none}.shr-h span{flex:1}}
 details.sh-loc{margin-top:6px}details.sh-loc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--sh);font:700 15px var(--f-title)}details.sh-loc>summary::-webkit-details-marker{display:none}
 details.sh-loc>summary i{font:700 12px var(--f-title);font-style:normal;background:var(--bg);border-radius:99px;padding:1px 9px}details.sh-loc>summary small{flex:1;font:500 12.5px inherit;color:var(--muted)}details.sh-loc>summary::after{content:"+";font-size:20px;color:var(--muted)}details.sh-loc[open]>summary::after{content:"−"}details.sh-loc[open]>summary{margin-bottom:10px}
+
+/* --- À valider : nouvelle présentation (écran 1975) --- */
+.va-tabs{display:flex;gap:6px;flex:1;flex-wrap:wrap}.va-tabs button{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font:600 14px inherit;cursor:pointer}
+.va-tabs button b{font:700 12px var(--f-title);border-radius:99px;padding:1px 8px;background:var(--bg);color:var(--fg)}.va-tabs button b:empty{display:none}
+.va-tabs button[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:#fff}.va-tabs button[aria-pressed="true"] b{background:rgba(255,255,255,.25);color:#fff}
+.va-list{display:flex;flex-direction:column;gap:12px}
+.vac{background:var(--card);border-radius:16px;box-shadow:var(--sh);border-left:5px solid var(--kc);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.vac.k-todo{--kc:#2563A8}.vac.k-co{--kc:#C8372D}.vac.k-ok{--kc:#1E8A5F}
+.vac-top{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:start}
+.vac .dt{display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:var(--bg);font:700 18px/1 var(--f-title)}.vac .dt small{font:600 10.5px/1.2 inherit;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.vac-id{min-width:0;display:flex;flex-direction:column;gap:6px}.vac-id b{font:700 17px/1.25 var(--f-title);overflow-wrap:anywhere}
+.vac-tags{display:flex;flex-wrap:wrap;gap:5px}.vac-tags span{font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--bg);color:var(--fg)}
+.vac-tags .mt{color:#fff}.vac-tags .mt.elec{background:#EF7B1A}.vac-tags .mt.pose{background:#6D4FC4}
+.vac .va-st{font-size:12px;padding:4px 10px}
+.va-st.todo{background:#DCE9F7;color:#1B4A80}
+.vac-com{font-size:13.5px;background:#FDECEA;color:#8E2219;border-radius:10px;padding:8px 12px}.vac.k-ok .vac-com{background:var(--bg);color:var(--fg)}
+.vac-by{font-size:13px;color:var(--muted)}
+.vac-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.vac-act .sec{display:flex;gap:4px;flex:1;flex-wrap:wrap}.vac-act .sec button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:var(--fg);font:600 13.5px inherit;cursor:pointer}.vac-act .sec button:hover{background:var(--bg)}.vac-act .sec svg{width:18px;height:18px;color:var(--muted)}
+.vac-ok{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px}.vac-ok svg{width:18px;height:18px}
+@media (max-width:600px){.va-tabs{flex-wrap:nowrap;overflow-x:auto;flex-basis:100%;order:2;scrollbar-width:none}.va-tabs::-webkit-scrollbar{display:none}.va-tabs button{flex:none}.vac-top{grid-template-columns:44px 1fr}.vac .dt{width:44px;height:44px}.vac .va-st{display:none}.vac-act{padding-top:6px}.vac-ok{width:100%;justify-content:center}.vac-act .sec{flex-basis:100%}}
+[data-theme="dark"] .va-st.todo{background:#1E3550;color:#BFD6F2}[data-theme="dark"] .vac-com{background:#3A1E1C;color:#F4C7C2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .va-st.todo{background:#1E3550;color:#BFD6F2}:root:not([data-theme="light"]) .vac-com{background:#3A1E1C;color:#F4C7C2}}
 </style>
 </body></html>
