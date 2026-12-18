@@ -1117,6 +1117,9 @@ function tvxSnBind(f){ const el=$("#tvSn"); if(!el) return; const L=TV.role==="L
 function tvxSnRedraw(f){ const el=$("#tvSn"); const h=tvxSnHTML(f,TV.role==="L"); if(el){ if(!h){ el.remove(); return; } el.outerHTML=h; } else if(h){ const sg=document.querySelector(".tvsig"); if(sg) sg.insertAdjacentHTML("beforebegin",h); } tvxSnBind(f); }
 /* ---- autocontrôle : reprise des n° de série de la fiche travaux élec du même chantier ---- */
 const evIdOf=n=>n?(n.eventId||pageIdOf(n.eventUrl)||""):"";
+/* identifiant fiable du chantier pour la fiche en cours : eventId (donné par Notion) > adresse > ancien evId ; corrige au passage un evId faux enregistré avant l'écran 1970 */
+function shEv(f){ f=f||cur; if(!f) return ""; const n=f.notion||{}; const good=String(n.eventId||"").replace(/-/g,"").match(/^[0-9a-f]{32}$/i)?String(n.eventId).replace(/-/g,""):pageIdOf(n.eventUrl);
+  const ev=good||(f.shared&&f.shared.evId)||""; if(f.shared&&ev&&f.shared.evId!==ev){ f.shared.evId=ev; } return ev; }
 const nid=x=>String(x||"").replace(/-/g,"").toLowerCase();
 function snEqKeys(kd){ const ks=EQUIP.map(e=>e[0]); const pick=re=>ks.filter(k=>re.test(k));
   return kd==="ond"?pick(/^ondsn$/):kd==="pm"?pick(/^batpm\d*$/):kd==="bat"?pick(/^batsn\d*$/):kd==="sg"?pick(/^sgsn$/):[]; }
@@ -5350,7 +5353,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1978;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1980;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5393,7 +5396,7 @@ async function shReadData(pg){ const pr=((pg&&pg.properties)||{})["Données fich
 async function shBlocks(pid){ let all=[],c=null; do{ const j=await notion("GET","blocks/"+pid+"/children?page_size=100"+(c?"&start_cursor="+encodeURIComponent(c):"")); all=all.concat(j.results||[]); c=j.has_more?j.next_cursor:null; }while(c&&all.length<1000);
   const map={}; all.forEach(b=>{ const cap=((b.image||{}).caption||[]).map(x=>x.plain_text||(x.text&&x.text.content)||"").join(""); const m=cap.match(/^cxph:([^|]+)/); if(m) map[m[1]]=b.id; }); return map; }
 const shTitle=f=>`Autocontrôle ${f.met==="pose"?"Pose":"Électricité"} — ${stripEmoji(f.client)||"chantier"} (${frDate(f.date)})`;
-async function shEnsure(){ const sh=cur.shared; if(sh.pageId) return sh.pageId; const ev=sh.evId||evIdOf(cur.notion); if(!ev) return ""; const met=cur.met||"elec";
+async function shEnsure(){ const sh=cur.shared; if(sh.pageId) return sh.pageId; const ev=shEv(cur); if(!ev) return ""; const met=cur.met||"elec";
   const j=await notion("POST","databases/"+AUTO_DB+"/query",{page_size:5,filter:{and:[{property:"Chantier planning",relation:{contains:ev}},{property:"Métier",select:{equals:MET_TXT[met]}}]},sorts:[{timestamp:"created_time",direction:"ascending"}]});
   let pg=(j.results||[])[0];
   if(!pg){ SH.step="création de la fiche"; const props={"Rapport":{title:[{type:"text",text:{content:shTitle(cur)}}]},"Type":{select:{name:"Contrôle"}},"Métier":{select:{name:MET_TXT[met]}},"Statut":{select:{name:"En cours"}},"Chantier planning":{relation:[{id:ev}]},"Technicien":rt(cur.tech||"")};
@@ -5443,11 +5446,11 @@ function shDecorate(){ if(!cur||!cur.shared) return; const po=shPoste(), sh=cur.
       catch(e){ try{ diagReport("Réouverture de la fiche « "+String(cur.client||"").slice(0,40)+" »",e); }catch(x){} dn.disabled=false; dn.textContent="Modifier"; toast("Impossible de rouvrir la fiche : "+((e&&e.message)||"erreur")); } }; }
     else if(lockAll) dn.remove(); else { const old=dn.onclick; dn.onclick=async()=>{ if(cur.status==="done") return old(); await shSync({}); if(sh.pageId) cur.notion=Object.assign({},cur.notion,{pageId:sh.pageId,pageUrl:sh.url||nurl(sh.pageId)}); await old(); if(cur&&cur.notion&&cur.notion.sentAt&&cur.status==="done"){ sh.st="À valider"; markDirty(); shRerender(); } }; dn.textContent=cur.status==="done"?"Modifier":"Envoyer au resp. technique"; } }
   if(isFieldTech()){ const df=$("#delF"); if(df) df.remove(); } }
-{ const _bp=buildProps; buildProps=function(fid){ const p=_bp(fid); if(cur&&cur.shared&&cur.shared.pageId){ const met=cur.met||"elec"; p["Rapport"]={title:[{type:"text",text:{content:shTitle(cur)}}]}; p["Métier"]={select:{name:MET_TXT[met]}}; p["Données fiche"]={rich_text:frcRt(shJSON(cur))}; p[met==="pose"?"Pose terminée":"Électricité terminée"]={checkbox:true}; p["Commentaire validation"]=rt(""); const ev=cur.shared.evId||evIdOf(cur.notion); if(ev) p["Chantier planning"]={relation:[{id:ev}]}; } return p; }; }
+{ const _bp=buildProps; buildProps=function(fid){ const p=_bp(fid); if(cur&&cur.shared&&cur.shared.pageId){ const met=cur.met||"elec"; p["Rapport"]={title:[{type:"text",text:{content:shTitle(cur)}}]}; p["Métier"]={select:{name:MET_TXT[met]}}; p["Données fiche"]={rich_text:frcRt(shJSON(cur))}; p[met==="pose"?"Pose terminée":"Électricité terminée"]={checkbox:true}; p["Commentaire validation"]=rt(""); const ev=shEv(cur); if(ev) p["Chantier planning"]={relation:[{id:ev}]}; } return p; }; }
 { const _md=markDirty; markDirty=function(){ _md(); if(cur&&cur.shared&&shOn()&&!shLocked()){ clearTimeout(SH.t); SH.t=setTimeout(()=>shSync({quiet:true}),20000); } }; }
 { const _rp=removePhoto; removePhoto=async function(slot,pid){ const n=(cur.photoIdx[slot]||[]).length; await _rp(slot,pid); if(cur&&cur.shared&&(cur.photoIdx[slot]||[]).length<n){ (cur._delPh=cur._delPh||[]).push(pid); } }; }
-{ const _of=openFiche; openFiche=function(id){ _of(id); if(cur&&cur.shared&&shOn()) shSync({}).then(ok=>{ if(ok) shRerender(); }); }; }
-function shStart(p,met){ const ev=pageIdOf(p.url);
+{ const _of=openFiche; openFiche=function(id){ _of(id); if(cur&&cur.shared){ const old=cur.shared.evId; shEv(cur); if(old!==cur.shared.evId){ dirty=true; try{ flush(); }catch(e){} } } if(cur&&cur.shared&&shOn()) shSync({}).then(ok=>{ if(ok) shRerender(); }); }; }
+function shStart(p,met){ const ev=String(p.id||"").replace(/-/g,"")||pageIdOf(p.url);
   const ex=fiches.find(f=>f.met===met&&f.notion&&nid(evIdOf(f.notion))===nid(ev)); if(ex){ openFiche(ex._id); return; }
   newFiche(true); cur.client=p.title; cur.date=p.start||today(); cur.tech=(p.tech||[]).join(", ");
   cur.notion={eventId:p.id,eventUrl:p.url,eventTitle:p.title,chantierUrl:p.chantier||"",chantierName:""}; if(p.notes) cur.obs="Planning : "+p.notes;
