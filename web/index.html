@@ -1637,15 +1637,16 @@ function renderFiches(){
   $("#app").innerHTML=`<div class="wrap">
     <h1>Fiches d'autocontrôle</h1>
     <p class="sub">Installations Huawei SUN2000 · LUNA2000 · SmartGuard · modules JA Solar · fiches enregistrées sur cet appareil</p>
-    <div class="toolbar">${shOn()&&isFieldTech()?"":`<button class="btn btn-or" id="newF">+ Nouvelle fiche</button>`}<input id="q" type="text" placeholder="Rechercher client, technicien" value="${esc(filter)}" aria-label="Rechercher"></div>
+    <div class="toolbar">${shOn()&&isFieldTech()?"":`<button class="btn btn-or" id="newF">+ Nouvelle fiche</button>`}<input id="q" type="text" placeholder="Rechercher un chantier, un technicien" value="${esc(filter)}" aria-label="Rechercher"></div>
     ${MCP&&!hasToken()?`<div class="card empty" style="margin-bottom:10px"><b>Notion non configuré</b>Ouvrez « Réglages » et collez la clé d'intégration Notion de CONEXUN pour charger le planning et envoyer les rapports.</div>`:""}
-    ${shOn()?`<div class="sechead"><h2>${isFieldTech()?"Mes chantiers":"Chantiers"}</h2><button class="btn btn-ghost btn-sm" id="shRf">Actualiser</button></div><p class="hint" style="margin:-4px 2px 8px">${isFieldTech()?`Vous remplissez la fiche <b>${myPoste()==="pose"?"Pose":"Électricité"}</b> de chaque chantier. Les poseurs et les électriciens ont chacun leur propre fiche.`:"Deux fiches séparées par chantier : Pose (poseurs) et Électricité (électriciens)."}</p><div id="shMine"></div>`:""}<div class="sechead"><h2>${shOn()?"Sur cet appareil":"Fiches"}</h2></div>
+    ${shOn()?`<div class="sechead"><h2>${isFieldTech()?"Mes chantiers":"Chantiers"}</h2><button class="btn btn-ghost btn-sm" id="shRf">Actualiser</button></div><p class="hint" style="margin:-4px 2px 8px">${isFieldTech()?`Vous remplissez la fiche <b>${myPoste()==="pose"?"Pose":"Électricité"}</b> de chaque chantier. Les poseurs et les électriciens ont chacun leur propre fiche.`:"Deux fiches séparées par chantier : Pose (poseurs) et Électricité (électriciens)."}</p><div id="shMine"></div>`:""}${shOn()?`<details class="sh-loc" id="shLoc" ${q||window._shLocOpen?"open":""}><summary>Sur cet appareil<i>${rows.length}</i><small>Fiches enregistrées sur ce téléphone ou cet ordinateur</small></summary>`:`<div class="sechead"><h2>Fiches</h2></div>`}
     <div class="list">${rows.length? rows.map(f=>{const st=stats(f);return `<button class="card fcard" data-open="${esc(f._id)}">
       <span class="c">${f.met?(f.met==="pose"?"🔩 ":"⚡ "):""}${esc(f.client||"Client non renseigné")}${f.ref?` · ${esc(f.ref)}`:""}</span>
       <span class="chip ${f.status==="done"?"done":"draft"}">${f.status==="done"?"Terminée":"En cours "+st.pct+" %"}</span>
       <span class="m">${esc(frDate(f.date))}${f.tech?" · "+esc(f.tech):""}${f.adresse?" · "+esc(f.adresse):""}</span>
       ${f.notion&&f.notion.pageUrl&&!f.notion.pdfDone?`<span class="chip nc">PDF à joindre dans Notion</span>`:st.nc?`<span class="chip nc">${st.nc} NC</span>`:"<span></span>"}</button>`}).join("")
-      : `<div class="card empty"><b>Aucune fiche sur cet appareil</b>${shOn()&&isFieldTech()?"Touchez un chantier de la liste « Mes chantiers » pour ouvrir sa fiche.":"Appuyez sur « Nouvelle fiche » au début de l'intervention. Elle s'enregistre au fur et à mesure."}</div>`}</div></div>`;
+      : `<div class="card empty"><b>Aucune fiche sur cet appareil</b>${shOn()&&isFieldTech()?"Touchez un chantier de la liste « Mes chantiers » pour ouvrir sa fiche.":"Appuyez sur « Nouvelle fiche » au début de l'intervention. Elle s'enregistre au fur et à mesure."}</div>`}</div>${shOn()?"</details>":""}</div>`;
+  const sl=$("#shLoc"); if(sl) sl.ontoggle=()=>{ window._shLocOpen=sl.open; };
   const nf=$("#newF"); if(nf) nf.onclick=()=>newFiche();
   const lp=$("#loadPlan"); if(lp) lp.onclick=()=>loadPlanning(true);
   document.querySelectorAll("[data-plan]").forEach(b=>b.onclick=()=>ficheFromPlan(planning[+b.dataset.plan]));
@@ -5294,7 +5295,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1972;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1973;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5421,16 +5422,28 @@ async function shLoadMine(force){ if(SHL.loading||!shOn()) return; if(!force&&SH
 function drawShMine(){ const el=$("#shMine"); if(!el) return;
   if(!SHL.items){ el.innerHTML=`<div class="card empty">${SHL.err?esc(SHL.err):"Lecture de vos chantiers…"}</div>`; return; }
   if(!SHL.items.length){ el.innerHTML=`<div class="card empty"><b>Aucun chantier</b>${isFieldTech()?"Aucun chantier validé ne vous est attribué dans le planning (45 derniers jours et 3 semaines à venir).":"Aucun chantier validé dans le planning sur la période."}</div>`; return; }
-  const po=myPoste(); const mine=e=>po==="pose"?e.pose:po==="elec"?e.elec:null;
-  const ord=e=>{ const f=po==="rt"?(e.elec&&e.elec.st==="À valider"||e.pose&&e.pose.st==="À valider"?{st:"À valider"}:e.elec||e.pose):mine(e); return !f?2:f.st==="En correction"?0:f.st==="En cours"?1:f.st==="À valider"?3:4; };
-  const chip=(f,lbl)=>{ const st=f?f.st:"À démarrer"; const cls=st==="Validé"?"done":st==="En correction"?"nc":st==="À valider"?"g-m":"draft"; return `<span class="chip ${cls}">${lbl?lbl+" : ":""}${esc(st)}</span>`; };
-  const L=SHL.items.slice().sort((a,b)=>ord(a)-ord(b)||String(b.start).localeCompare(String(a.start)));
-  el.innerHTML=(SHL.err?`<div class="card empty" style="margin-bottom:8px">${esc(SHL.err)}</div>`:"")+`<div class="list">${L.map((e,i)=>{ const f=mine(e);
-    return `<button class="card fcard" data-shev="${i}"><span class="c">${esc(e.title)}</span>${po==="rt"?"<span></span>":chip(f)}
-      <span class="m">${esc(frDate(e.start))}${e.tech.length?" · "+esc(e.tech.join(", ")):""}</span>
-      ${po==="rt"?`<span class="sh-two">${chip(e.pose,"🔩 Pose")}${chip(e.elec,"⚡ Élec")}</span>`:`<span class="m">${po==="pose"?"🔩 Fiche Pose":"⚡ Fiche Électricité"}${f?"":" · pas encore commencée"}</span>`}
-      ${f&&f.st==="En correction"&&f.com?`<span class="m sh-kol">À corriger : ${esc(f.com)}</span>`:""}</button>`; }).join("")}</div>`;
-  el.querySelectorAll("[data-shev]").forEach(b=>b.onclick=()=>ficheFromPlan(L[+b.dataset.shev])); }
+  const po=myPoste(), RT=po!=="pose"&&po!=="elec"; const mine=e=>po==="pose"?e.pose:po==="elec"?e.elec:null; const fin=f=>f&&(f.st==="Validé"||f.st==="Envoyé au client"); const today=ymd(new Date());
+  /* rangement : chaque chantier va dans une seule rubrique, selon ce qu'il reste à faire */
+  const cat=e=>{ if(RT){ const a=[e.pose,e.elec]; if(a.some(f=>f&&f.st==="À valider")) return "val"; if(a.some(f=>f&&f.st==="En correction")) return "cor"; if(fin(e.pose)&&fin(e.elec)) return "fin"; if(!e.pose&&!e.elec) return "new"; return "run"; }
+    const f=mine(e); return !f?"new":f.st==="En correction"?"cor":f.st==="À valider"?"val":fin(f)?"fin":"run"; };
+  const SEC=RT?[["val","À valider","Fiche envoyée par l'équipe : à contrôler et signer"],["cor","En correction","Renvoyée à l'équipe"],["run","En cours","Fiche commencée"],["new","À démarrer","Aucune fiche commencée"],["fin","Terminés","Pose et Électricité validées"]]
+    :[["cor","À corriger","Renvoyée par le responsable"],["run","En cours","Fiche commencée"],["new","À démarrer","Fiche pas encore commencée"],["val","Envoyées au responsable","En attente de validation"],["fin","Validées",""]];
+  const q=String(typeof filter==="string"?filter:"").trim().toLowerCase(); const all=SHL.items.filter(e=>!q||(e.title+" "+e.tech.join(" ")).toLowerCase().includes(q));
+  const op=SHL.open=SHL.open||{}; const first=(SEC.find(([k])=>all.some(e=>cat(e)===k))||[])[0]; const chip=(f,lbl)=>{ const st=f?f.st:"À démarrer"; const cls=fin(f)?"done":st==="En correction"?"nc":st==="À valider"?"wait":st==="À démarrer"?"todo":"draft"; return `<span class="chip ${cls}">${lbl?lbl+" : ":""}${esc(st)}</span>`; };
+  const L=[]; let h=SHL.err?`<div class="card empty" style="margin-bottom:8px">${esc(SHL.err)}</div>`:"";
+  h+=`<div class="shr-nav">${SEC.map(([k,l])=>{ const n=all.filter(e=>cat(e)===k).length; return n?`<button type="button" class="k-${k}" data-shgo="${k}">${l}<b>${n}</b></button>`:""; }).join("")}</div>`;
+  SEC.forEach(([k,l,sub])=>{ const rows=all.filter(e=>cat(e)===k).sort((a,b)=>k==="new"?String(a.start).localeCompare(String(b.start)):String(b.start).localeCompare(String(a.start))); if(!rows.length) return;
+    const open=q?true:(k in op?op[k]:k===first);
+    h+=`<section class="shr-sec k-${k} ${open?"open":""}" id="shSec_${k}"><button type="button" class="shr-h" data-shtg="${k}" aria-expanded="${open}"><span><b>${l}</b><i>${rows.length}</i></span><small>${sub}</small><em aria-hidden="true">${ICO.chev}</em></button><div class="shr-roll" ${open?"":"inert"}><div class="shr-list">`+rows.map(e=>{ const i=L.push(e)-1, f=mine(e), d=e.start?new Date(e.start+"T12:00:00"):null, late=k==="new"&&e.start&&e.start<today;
+      return `<button type="button" class="shr" data-shev="${i}"><span class="dt ${e.start===today?"td":""}">${d?d.getDate():"?"}<small>${d?d.toLocaleDateString("fr-FR",{month:"short"}).replace(".",""):""}</small></span>
+        <span class="bd"><b>${esc(stripEmoji(e.title))}</b><small>${e.tech.length?esc(e.tech.join(", ")):"Équipe non définie"}${late?` · <u>date passée</u>`:e.start===today?" · aujourd'hui":""}</small>${f&&f.st==="En correction"&&f.com?`<small class="ko">À corriger : ${esc(f.com)}</small>`:""}</span>
+        <span class="st">${RT?chip(e.pose,"Pose")+chip(e.elec,"Élec"):chip(f,po==="pose"?"Pose":"Élec")}</span></button>`; }).join("")+`</div></div></section>`; });
+  if(!all.length) h+=`<div class="card empty">Aucun chantier ne correspond à « ${esc(q)} ».</div>`;
+  el.innerHTML=h;
+  el.querySelectorAll("[data-shev]").forEach(b=>b.onclick=()=>ficheFromPlan(L[+b.dataset.shev]));
+  const roll=(k,o)=>{ const s2=document.getElementById("shSec_"+k); if(!s2) return; op[k]=o; s2.classList.toggle("open",o); s2.querySelector(".shr-h").setAttribute("aria-expanded",o); const r=s2.querySelector(".shr-roll"); if(o) r.removeAttribute("inert"); else r.setAttribute("inert",""); };
+  el.querySelectorAll("[data-shtg]").forEach(b=>b.onclick=()=>{ const k=b.dataset.shtg; roll(k,!b.closest(".shr-sec").classList.contains("open")); });
+  el.querySelectorAll("[data-shgo]").forEach(b=>b.onclick=()=>{ const k=b.dataset.shgo; roll(k,true); const s2=document.getElementById("shSec_"+k); if(s2) setTimeout(()=>s2.scrollIntoView({behavior:"smooth",block:"start"}),60); }); }
 
 function loadLocal(){}
 renderList();
@@ -5858,5 +5871,24 @@ body[data-g="construction"] .crumb button,body[data-g="maintenance"] .crumb butt
 #planFab{position:fixed;right:max(18px,env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:59;width:60px;height:60px;border-radius:50%;border:0;background:#EF7B1A;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28),0 2px 5px rgba(0,0,0,.18);transition:transform .15s}
 #planFab:hover{transform:scale(1.06)}#planFab:active{transform:scale(.95)}#planFab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #EF7B1A}#planFab svg{width:28px;height:28px}
 @media (prefers-reduced-motion:reduce){#planFab{transition:none}}
+
+/* --- Fiches : chantiers rangés par rubrique (écran 1973) --- */
+.shr-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.shr-nav button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:5px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font:600 13.5px inherit;cursor:pointer}
+.shr-nav b{font:700 12px var(--f-title);border-radius:99px;padding:1px 8px;background:var(--kc);color:#fff}
+.shr-nav .k-val,.shr-sec.k-val{--kc:#2563A8}.shr-nav .k-cor,.shr-sec.k-cor{--kc:#C8372D}.shr-nav .k-run,.shr-sec.k-run{--kc:#EF7B1A}.shr-nav .k-new,.shr-sec.k-new{--kc:#6B7280}.shr-nav .k-fin,.shr-sec.k-fin{--kc:#1E8A5F}
+.shr-sec{margin:0 0 14px;background:var(--card);border-radius:16px;box-shadow:var(--sh);overflow:hidden;border-left:5px solid var(--kc);scroll-margin-top:70px}
+.shr-h{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.shr-h span{display:flex;align-items:center;gap:8px}.shr-h b{font:700 16px var(--f-title)}.shr-h i{font:700 12px var(--f-title);font-style:normal;background:var(--kc);color:#fff;border-radius:99px;padding:1px 9px}
+.shr-h small{flex:1;font-size:12.5px;color:var(--muted)}.shr-h em{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--bg);color:var(--muted);transition:transform .3s ease}.shr-h em svg{width:16px;height:16px;transform:rotate(90deg)}.shr-sec.open .shr-h em{transform:rotate(180deg)}
+.shr-roll{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s ease}.shr-sec.open .shr-roll{grid-template-rows:1fr}.shr-list{overflow:hidden;min-height:0}@media (prefers-reduced-motion:reduce){.shr-roll,.shr-h em{transition:none}}
+.shr{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.shr:hover{background:var(--bg)}.shr:focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
+.shr .dt{display:flex;flex-direction:column;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;background:var(--bg);font:700 17px/1 var(--f-title)}.shr .dt small{font:600 10.5px/1.2 inherit;text-transform:uppercase;color:var(--muted);margin-top:2px}.shr .dt.td{background:var(--ac);color:#fff}.shr .dt.td small{color:#fff}
+.shr .bd{display:flex;flex-direction:column;gap:2px;min-width:0}.shr .bd b{font-size:15px;font-weight:700;overflow-wrap:anywhere}.shr .bd small{font-size:12.5px;color:var(--muted)}.shr .bd u{text-decoration:none;color:#C8372D;font-weight:700}.shr .bd small.ko{color:#C8372D}
+.shr .st{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.shr .st .chip{white-space:nowrap}
+.shr .chip.todo{background:var(--bg);color:var(--muted)}.shr .chip.wait{background:#DCE9F7;color:#1B4A80}
+@media (max-width:600px){.shr{grid-template-columns:42px 1fr;row-gap:6px}.shr .dt{width:42px;height:42px}.shr .st{grid-column:2;justify-content:flex-start}.shr-h small{display:none}.shr-h span{flex:1}}
+details.sh-loc{margin-top:6px}details.sh-loc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--sh);font:700 15px var(--f-title)}details.sh-loc>summary::-webkit-details-marker{display:none}
+details.sh-loc>summary i{font:700 12px var(--f-title);font-style:normal;background:var(--bg);border-radius:99px;padding:1px 9px}details.sh-loc>summary small{flex:1;font:500 12.5px inherit;color:var(--muted)}details.sh-loc>summary::after{content:"+";font-size:20px;color:var(--muted)}details.sh-loc[open]>summary::after{content:"−"}details.sh-loc[open]>summary{margin-bottom:10px}
 </style>
 </body></html>
