@@ -4272,7 +4272,7 @@ function renderGps(){
     ${searchHTML("gq",G.q,G.mode==="clients"?"Nom du client, adresse…":"Nom du client, adresse…")}
     <div id="gRes"></div></div>`;
   const go=debounce(()=>loadGps(true),450);
-  $("#gq").oninput=e=>{ G.q=e.target.value.trim(); go(); };
+  $("#gq").oninput=e=>{ G.q=e.target.value.trim(); G.alt=null; go(); };
   drawGps();
   if(G.items===null&&!G.loading&&!notionReady()&&(G.mode==="centrales"||G.q.length>=2)) loadGps(true);
 }
@@ -4291,6 +4291,8 @@ async function loadGps(reset){
   try{ const j=await notion("POST","databases/"+(G.mode==="clients"?CLIENTS_DB:CENTRALES_DB)+"/query",body); if(seq!==G.seq) return;
     const rows=(j.results||[]).map(G.mode==="clients"?clientRow:centraleRow); G.items=(reset||!G.items?[]:G.items).concat(rows); G.cursor=j.next_cursor||null; G.more=!!j.has_more;
     if(G.mode==="centrales") resolveClientNames(rows);
+    if(reset&&!rows.length&&G.mode==="centrales"&&G.alt&&G.alt.length){ G.q=G.alt.shift(); const qi=$("#gq"); if(qi) qi.value=G.q; G.loading=false; return loadGps(true); }
+    G.alt=null;
   }catch(e){ if(seq!==G.seq) return; G.err=(e&&e.message)||"Erreur Notion"; if(reset) G.items=null; }
   G.loading=false; drawGps();
 }
@@ -4495,12 +4497,18 @@ function agOpen(kind,items,e,k,from){ agClose();
     ${row("Lieu",esc(lieu))}${row("Notes",esc([e.notes,e.autre].filter(Boolean).join(" · ")))}
     ${e.valid||(e.etat&&e.etat!=="Pas commencé")?`<div class="agr"><b>État</b><div class="acc-chips">${e.valid?`<span class="chip ${e.valid==="Validé"?"s-ok":"s-or"}">${esc(e.valid)}</span>`:""}${e.etat&&e.etat!=="Pas commencé"?`<span class="chip ${e.etat==="Terminé"?"s-so":"s-or"}">${esc(e.etat)}</span>`:""}</div></div>`:""}
     <div class="acts">${kind==="plan_c"?`<button type="button" class="btn ${fiche?"btn-ghost":"btn-or"}" id="agF">${fiche?"Ouvrir la fiche":"Démarrer la fiche"}</button>`:""}${kind==="plan_m"?`<button type="button" class="btn ${r?"btn-ghost":"btn-or"}" id="agR">${r?(r.status==="À valider"?"Rapport envoyé":"Ouvrir le rapport"):"Démarrer le rapport"}</button>`:""}
-      ${g||telNum.length>=6?`<div class="two">${g?`<button type="button" class="btn btn-ghost" data-url="${esc(g)}">📍 Itinéraire</button>`:""}${telNum.length>=6?`<button type="button" class="btn btn-ghost" data-url="tel:${esc(telNum)}" aria-label="Appeler le client au ${esc(telTxt)}">📞 ${esc(telTxt)}</button>`:""}</div>`:""}</div></div>`;
+      ${g||telNum.length>=6?`<div class="two">${g?`<button type="button" class="btn btn-ghost" data-url="${esc(g)}">📍 Itinéraire</button>`:""}${telNum.length>=6?`<button type="button" class="btn btn-ghost" data-url="tel:${esc(telNum)}" aria-label="Appeler le client au ${esc(telTxt)}">📞 ${esc(telTxt)}</button>`:""}</div>`:""}
+      ${canEnter("commun")?`<button type="button" class="btn btn-ghost ag-db" id="agDb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg><span>Voir l'installation (Base de données)</span></button>`:""}</div></div>`;
   document.body.appendChild(bg); bindCommon(bg);
   const shut=()=>{ agClose(); if(from&&from.isConnected) from.focus(); };
   bg.querySelector(".x").onclick=shut; bg.onclick=ev=>{ if(ev.target===bg) shut(); }; document.addEventListener("keydown",agKey); bg.querySelector(".x").focus();
   const bf=bg.querySelector("#agF"); if(bf) bf.onclick=()=>{ agClose(); ficheFromPlan({url:e.url,title:e.title,start:e.start.slice(0,10),tech:e.tech,notes:e.notes,chantier:e.chantier?nurl(e.chantier):""}); };
-  const br=bg.querySelector("#agR"); if(br) br.onclick=()=>{ agClose(); mntFromEvent(e); }; }
+  const br=bg.querySelector("#agR"); if(br) br.onclick=()=>{ agClose(); mntFromEvent(e); };
+  const bd=bg.querySelector("#agDb"); if(bd) bd.onclick=()=>{ agClose(); cpvGoto(cn&&cn!=="?"?cn:e.title); }; }
+/* Raccourci planning → Base de données › CPV : recherche l'installation du client (nom complet, puis nom de famille, puis mot le plus long) */
+function cpvGoto(name){ const n=stripEmoji(String(name||"")).replace(/\s*\(\d{1,2}\/\d{1,2}\/\d{2,4}\)\s*$/,"").replace(/^(Pose|Raccordement|Mise en service|Test de découplage|Maintenance|Nettoyage|Dépannage|Intervention)[^—–-]*[—–-]\s*/i,"").trim();
+  const w=n.split(/[\s,]+/).filter(x=>x.length>=3); const alt=[n]; if(w[0]&&w[0]!==n) alt.push(w[0]); const lg=w.slice().sort((a,b)=>b.length-a.length)[0]; if(lg&&!alt.includes(lg)) alt.push(lg);
+  G.mode="centrales"; G.items=null; G.err=""; G.cursor=null; G.seq++; G.q=alt.shift()||""; G.alt=alt; switchTab("cpv"); }
 function drawWeek(kind){
   const el=$("#wRes"); if(!el) return;
   const nr=notionReady(); if(nr){ el.innerHTML=notReadyHTML(nr); bindCommon(el); return; }
@@ -5311,7 +5319,7 @@ async function renderMonCompte(){
 
 
 /* ---- mises à jour automatiques ---- */
-const CX_WEB=1975;   // version de l'écran (augmentée à chaque mise à jour publiée)
+const CX_WEB=1976;   // version de l'écran (augmentée à chaque mise à jour publiée)
 function otaInfo(){ try{ if(window.AndroidBridge&&AndroidBridge.otaInfo){ const o=JSON.parse(AndroidBridge.otaInfo()||"{}"); try{ o.v=o.info?JSON.parse(o.info):{}; }catch(e){ o.v={}; } return o; } }catch(e){} return null; }
 function otaBanner(html,btn,fn){ let b=document.getElementById("otaBar"); if(!b){ b=document.createElement("div"); b.id="otaBar"; b.className="otabar"; document.body.appendChild(b); }
   b.innerHTML=`<span>${html}</span><button class="btn btn-or btn-sm" id="otaGo">${btn}</button><button class="btn btn-ghost btn-sm" id="otaX" aria-label="Plus tard">Plus tard</button>`;
@@ -5929,5 +5937,8 @@ details.sh-loc>summary i{font:700 12px var(--f-title);font-style:normal;backgrou
 @media (max-width:600px){.va-tabs{flex-wrap:nowrap;overflow-x:auto;flex-basis:100%;order:2;scrollbar-width:none}.va-tabs::-webkit-scrollbar{display:none}.va-tabs button{flex:none}.vac-top{grid-template-columns:44px 1fr}.vac .dt{width:44px;height:44px}.vac .va-st{display:none}.vac-act{padding-top:6px}.vac-ok{width:100%;justify-content:center}.vac-act .sec{flex-basis:100%}}
 [data-theme="dark"] .va-st.todo{background:#1E3550;color:#BFD6F2}[data-theme="dark"] .vac-com{background:#3A1E1C;color:#F4C7C2}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .va-st.todo{background:#1E3550;color:#BFD6F2}:root:not([data-theme="light"]) .vac-com{background:#3A1E1C;color:#F4C7C2}}
+
+/* --- raccourci planning → Base de données (écran 1976) --- */
+.ag-sheet .ag-db{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px}.ag-sheet .ag-db svg{width:18px;height:18px;color:#6D4FC4}
 </style>
 </body></html>
